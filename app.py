@@ -353,6 +353,63 @@ class Member(db.Model):
         return check_password_hash(self.password_hash, password)
 
 
+
+class P2PRoute(db.Model):
+    __tablename__ = "p2p_route"
+    id = db.Column(db.Integer, primary_key=True)
+    origin = db.Column(db.String(120), nullable=False)
+    destination = db.Column(db.String(120), nullable=False)
+    dropoff_points = db.Column(db.String(500), nullable=True)  # Comma-separated drop-off options
+    departure_times = db.Column(db.String(300), nullable=False, default="06:00 AM, 02:00 PM, 09:00 PM")
+    fare_per_seat = db.Column(db.Float, nullable=False, default=600.0)
+    service_charge = db.Column(db.Float, nullable=False, default=50.0)
+    van_label = db.Column(db.String(120), nullable=False, default="EnAsia Tourist Van (14-Seater)")
+    terminal_address = db.Column(db.String(250), nullable=True, default="EnAsia Main Terminal")
+    seat_capacity = db.Column(db.Integer, nullable=False, default=14)
+    status = db.Column(db.String(40), nullable=False, default="Active")
+
+
+class P2PBooking(db.Model):
+    __tablename__ = "p2p_booking"
+    id = db.Column(db.Integer, primary_key=True)
+    booking_ref = db.Column(db.String(40), unique=True, nullable=False)
+    route_id = db.Column(db.Integer, nullable=False)
+    origin = db.Column(db.String(120), nullable=False)
+    destination = db.Column(db.String(120), nullable=False)
+    dropoff_point = db.Column(db.String(150), nullable=True)
+    van_label = db.Column(db.String(120), nullable=True)
+    departure_date = db.Column(db.String(20), nullable=False)
+    departure_time = db.Column(db.String(40), nullable=False)
+    is_round_trip = db.Column(db.Boolean, default=False, nullable=False)
+    return_date = db.Column(db.String(20), nullable=True)
+    seat_count = db.Column(db.Integer, nullable=False, default=1)
+    selected_seats = db.Column(db.String(120), nullable=False)  # e.g. "1, 2"
+    reserver_name = db.Column(db.String(150), nullable=False)
+    reserver_email = db.Column(db.String(150), nullable=True)
+    reserver_contact = db.Column(db.String(60), nullable=False)
+    reserver_address = db.Column(db.String(250), nullable=True)
+    booking_notes = db.Column(db.String(500), nullable=True)
+    passengers_json = db.Column(db.Text, nullable=True)  # JSON list of passengers with type/ID/discount
+    total_amount = db.Column(db.Float, nullable=False, default=0.0)
+    receipt = db.Column(db.String(200), nullable=True)
+    receipt_data = db.Column(db.LargeBinary, nullable=True)
+    receipt_mimetype = db.Column(db.String(150), nullable=True)
+    status = db.Column(db.String(50), nullable=False, default="Pending")
+    created_at = db.Column(db.String(40), nullable=True)
+
+
+
+class P2PMessage(db.Model):
+    __tablename__ = "p2p_message"
+    id = db.Column(db.Integer, primary_key=True)
+    sender_name = db.Column(db.String(150), nullable=False)
+    sender_email = db.Column(db.String(150), nullable=False)
+    sender_phone = db.Column(db.String(60), nullable=True)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(40), nullable=False, default="Unread")
+    created_at = db.Column(db.String(40), nullable=True)
+
+
 class VanTransaction(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     van_id = db.Column(db.Integer, nullable=False)
@@ -494,6 +551,14 @@ with app.app_context():
                 text("ALTER TABLE g_cash_payment ADD COLUMN receipt_mimetype VARCHAR(150)")
             )
 
+
+    p2p_msg_columns = {
+        column["name"] for column in inspect(db.engine).get_columns("p2p_message")
+    }
+    with db.engine.begin() as connection:
+        if "sender_phone" not in p2p_msg_columns:
+            connection.execute(text("ALTER TABLE p2p_message ADD COLUMN sender_phone VARCHAR(60)"))
+
     van_columns = {column["name"] for column in inspect(db.engine).get_columns("van")}
     with db.engine.begin() as connection:
         if "schedule_date" not in van_columns:
@@ -521,6 +586,155 @@ with app.app_context():
                     )
         except Exception:
             pass
+
+    
+    if not P2PRoute.query.first():
+        default_p2p_routes = [
+            P2PRoute(
+                origin="Manila (Eton Centris, QC)",
+                destination="Baguio City",
+                dropoff_points="SM City Baguio, Burnham Park, Gov. Pack Terminal, Session Road",
+                departure_times="05:30 AM, 01:00 PM, 09:30 PM",
+                fare_per_seat=650.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - High Roof (14-Seater)",
+                terminal_address="Eton Centris Station Terminal, EDSA cor. Quezon Ave, Quezon City",
+                seat_capacity=14,
+                status="Active",
+            ),
+            P2PRoute(
+                origin="Dau / Clark Terminal (Mabalacat)",
+                destination="Baguio City",
+                dropoff_points="SM City Baguio, Burnham Park, Gov. Pack Terminal",
+                departure_times="07:00 AM, 02:00 PM, 08:00 PM",
+                fare_per_seat=600.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - DAU Express (14-Seater)",
+                terminal_address="Dau Bus & Van Terminal, Mabalacat, Pampanga",
+                seat_capacity=14,
+                status="Active",
+            ),
+            P2PRoute(
+                origin="Manila (Eton Centris, QC)",
+                destination="La Union (San Juan / Urbiztondo)",
+                dropoff_points="SM City La Union (San Fernando), Urbiztondo Surf Town (San Juan), Sebay Surf Central",
+                departure_times="05:00 AM, 02:00 PM, 10:00 PM",
+                fare_per_seat=650.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - North Coast (14-Seater)",
+                terminal_address="Eton Centris Station Terminal, Quezon City",
+                seat_capacity=14,
+                status="Active",
+            ),
+            P2PRoute(
+                origin="Baguio City",
+                destination="Manila (Eton Centris, QC)",
+                dropoff_points="SM North EDSA, Eton Centris QC, Cubao Farmers Plaza, Mall of Asia (MOA)",
+                departure_times="06:00 AM, 02:00 PM, 08:30 PM",
+                fare_per_seat=650.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - High Roof (14-Seater)",
+                terminal_address="Gov. Pack Road Van Terminal, Baguio City",
+                seat_capacity=14,
+                status="Active",
+            ),
+        ]
+        for rt in default_p2p_routes:
+            db.session.add(rt)
+        db.session.commit()
+
+
+
+    if not P2PRoute.query.filter(P2PRoute.destination.ilike("%Matnog%")).first():
+        db.session.add(
+            P2PRoute(
+                origin="Manila (Cubao / Eton Centris QC)",
+                destination="Bicol — Sorsogon / Matnog",
+                dropoff_points="Naga City, Legazpi City (Albay), Sorsogon City, Matnog Port Terminal",
+                departure_times="05:30 AM, 01:00 PM, 08:00 PM",
+                fare_per_seat=1500.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - Bicol / Matnog Express (14-Seater)",
+                terminal_address="Eton Centris / Cubao Terminal, Quezon City, Metro Manila",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.add(
+            P2PRoute(
+                origin="Bicol — Sorsogon / Matnog",
+                destination="Manila (Cubao / Eton Centris QC)",
+                dropoff_points="Turbina Calamba, Alabang Starmall, Mall of Asia (MOA), Pasay Rotonda, Cubao Farmers, SM North EDSA, Eton Centris QC",
+                departure_times="06:00 AM, 01:00 PM, 07:30 PM",
+                fare_per_seat=1500.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - Bicol / Matnog Express (14-Seater)",
+                terminal_address="EnAsia Matnog / Sorsogon Booking & Dispatch Terminal, Bicol",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.commit()
+
+
+    if not P2PRoute.query.filter(P2PRoute.origin.ilike("%Mall of Asia%")).first():
+        db.session.add(
+            P2PRoute(
+                origin="Mall of Asia (MOA) / SM North EDSA",
+                destination="Baguio City",
+                dropoff_points="SM City Baguio, Burnham Park, Gov. Pack Terminal, Session Road",
+                departure_times="05:00 AM, 01:00 PM, 09:00 PM",
+                fare_per_seat=650.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - High Roof (14-Seater)",
+                terminal_address="Mall of Asia (MOA) / SM North EDSA Pick-up Terminal, Metro Manila",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.add(
+            P2PRoute(
+                origin="Mall of Asia (MOA) / SM North EDSA",
+                destination="Bicol — Sorsogon / Matnog",
+                dropoff_points="Naga City, Legazpi City (Albay), Sorsogon City, Matnog Port Terminal",
+                departure_times="05:00 AM, 12:30 PM, 07:30 PM",
+                fare_per_seat=1500.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - Bicol / Matnog Express (14-Seater)",
+                terminal_address="Mall of Asia (MOA) / SM North EDSA Pick-up Terminal, Metro Manila",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.add(
+            P2PRoute(
+                origin="Baguio City",
+                destination="Mall of Asia (MOA) / SM North EDSA",
+                dropoff_points="SM North EDSA, Eton Centris QC, Cubao, Mall of Asia (MOA)",
+                departure_times="06:00 AM, 02:00 PM, 08:30 PM",
+                fare_per_seat=650.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - High Roof (14-Seater)",
+                terminal_address="Gov. Pack Road Van Terminal, Baguio City",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.add(
+            P2PRoute(
+                origin="Bicol — Sorsogon / Matnog",
+                destination="Mall of Asia (MOA) / SM North EDSA",
+                dropoff_points="Turbina Calamba, Alabang, Mall of Asia (MOA), Cubao, SM North EDSA",
+                departure_times="06:00 AM, 01:00 PM, 07:30 PM",
+                fare_per_seat=1500.0,
+                service_charge=50.0,
+                van_label="EnAsia Tourist Van - Bicol / Matnog Express (14-Seater)",
+                terminal_address="EnAsia Matnog / Sorsogon Dispatch Terminal, Bicol",
+                seat_capacity=14,
+                status="Active",
+            )
+        )
+        db.session.commit()
 
     if not Van.query.first():
         db.session.add(
@@ -625,21 +839,36 @@ init_office_db(app, db, portal_member_model=Member)
 
 ADMIN_USER = "admin"
 ADMIN_PASS = "enasia2026"
-STAFF_ROLES = ("Admin", "Editor", "View only")
+STAFF_ROLES = ("Admin", "Editor", "View only", "P2P Admin")
 
 
 @app.before_request
 def enforce_admin_role_permissions():
-    """Enforce View-only and Editor role restrictions across /admin routes."""
+    """Enforce View-only, Editor, and P2P Admin role restrictions across /admin routes."""
     path = request.path
-    if not path.startswith("/admin") or path.startswith("/admin/database"):
+    if not path.startswith("/admin"):
         return None
-    if path == "/admin" or path == "/admin/logout" or path == "/admin/change-my-password":
+    if path in ("/admin", "/admin/logout", "/admin/change-my-password"):
         return None
     if not session.get("logged_in"):
         return None
 
     role = session.get("admin_role", "Admin")
+
+    # P2P Admin (e.g. Samar Admin) can ONLY access the Point-to-Point Admin window & its actions
+    if role == "P2P Admin":
+        allowed_p2p = (
+            path == "/admin/point-to-point"
+            or path.startswith("/admin/p2p/")
+            or path.startswith("/admin/receipt/p2p/")
+        )
+        if not allowed_p2p:
+            return redirect(url_for("admin_p2p_dashboard"))
+        return None
+
+    if path.startswith("/admin/database"):
+        return None
+
     # Admin-only user management routes
     if path.startswith("/admin/users") and role != "Admin":
         flash("Only an Administrator can manage staff user accounts.", "error")
@@ -1314,6 +1543,8 @@ def admin_login():
             session["admin_username"] = user.username
             session["admin_role"] = user.role
             session.pop("office_db_signed_out", None)
+            if user.role == "P2P Admin":
+                return redirect(url_for("admin_p2p_dashboard"))
             return redirect(url_for("admin_dashboard"))
         else:
             error = "Invalid username or password!"
@@ -1338,6 +1569,17 @@ def admin_dashboard():
         van.id: get_van_display_status(van, all_reservations)
         for van in all_vans
     }
+    all_p2p_routes = P2PRoute.query.order_by(P2PRoute.destination, P2PRoute.origin).all()
+    all_p2p_bookings = P2PBooking.query.order_by(P2PBooking.id.desc()).all()
+    all_p2p_messages = P2PMessage.query.order_by(P2PMessage.id.desc()).all()
+    p2p_bookings_parsed = []
+    for b in all_p2p_bookings:
+        try:
+            pax_list = json.loads(b.passengers_json or "[]")
+        except Exception:
+            pax_list = []
+        p2p_bookings_parsed.append((b, pax_list))
+
     return render_template(
         "admin_dashboard.html",
         reservations=all_reservations,
@@ -1349,6 +1591,10 @@ def admin_dashboard():
         gcash_payments=all_gcash_payments,
         van_statuses=van_statuses,
         staff_users=staff_users,
+        p2p_routes=all_p2p_routes,
+        p2p_bookings=all_p2p_bookings,
+        p2p_bookings_parsed=p2p_bookings_parsed,
+        p2p_messages=all_p2p_messages,
         current_username=session.get("admin_username", "admin"),
         current_role=session.get("admin_role", "Admin"),
     )
@@ -2322,6 +2568,18 @@ def admin_upload_receipt(record_type, record_id):
         db.session.commit()
         flash(f"Receipt saved to NeonDB for GCash payment #{rec.id} ({rec.full_name}).", "success")
         return redirect(url_for("view_gcash_receipt", payment_id=rec.id))
+    elif record_type == "p2p":
+        rec = db.session.get(P2PBooking, record_id)
+        if rec is None:
+            abort(404)
+        rec.receipt = filename
+        rec.receipt_data = file_bytes
+        rec.receipt_mimetype = file_mimetype
+        if rec.status == "Pending":
+            rec.status = "Receipt Uploaded"
+        db.session.commit()
+        flash(f"Receipt saved to NeonDB for Point-to-Point booking {rec.booking_ref}.", "success")
+        return redirect(url_for("view_p2p_receipt", booking_id=rec.id))
     abort(404)
 
 
@@ -2431,6 +2689,448 @@ def delete_tour(app_id):
         db.session.delete(tour_app)
         db.session.commit()
     return redirect(url_for("admin_dashboard"))
+
+
+
+def _serialize_p2p_route(r):
+    dropoffs = [d.strip() for d in (r.dropoff_points or "").split(",") if d.strip()]
+    times = [t.strip() for t in (r.departure_times or "").split(",") if t.strip()]
+    return {
+        "id": r.id,
+        "origin": r.origin,
+        "destination": r.destination,
+        "dropoff_points": dropoffs,
+        "dropoff_points_raw": r.dropoff_points or "",
+        "departure_times": times,
+        "departure_times_raw": r.departure_times or "",
+        "fare_per_seat": float(r.fare_per_seat or 0.0),
+        "service_charge": float(r.service_charge or 0.0),
+        "van_label": r.van_label or "EnAsia Tourist Van (14-Seater)",
+        "terminal_address": r.terminal_address or "EnAsia Terminal",
+        "seat_capacity": int(r.seat_capacity or 14),
+        "status": r.status or "Active",
+    }
+
+
+def _get_occupied_seats(route_id, departure_date, departure_time):
+    bookings = P2PBooking.query.filter(
+        P2PBooking.route_id == route_id,
+        P2PBooking.departure_date == departure_date,
+        P2PBooking.departure_time == departure_time,
+        P2PBooking.status != "Cancelled",
+    ).all()
+    occupied = set()
+    for b in bookings:
+        for tok in (b.selected_seats or "").split(","):
+            tok = tok.strip()
+            if tok.isdigit():
+                occupied.add(int(tok))
+    return sorted(occupied)
+
+
+@app.route("/point-to-point")
+def point_to_point_page():
+    active_routes = P2PRoute.query.filter_by(status="Active").order_by(
+        P2PRoute.destination, P2PRoute.origin
+    ).all()
+    routes_data = [_serialize_p2p_route(r) for r in active_routes]
+    ref_code = request.args.get("ref", "").strip().upper()
+    looked_up_booking = None
+    looked_up_passengers = []
+    if ref_code:
+        looked_up_booking = P2PBooking.query.filter(
+            db.func.upper(P2PBooking.booking_ref) == ref_code
+        ).first()
+        if looked_up_booking:
+            try:
+                looked_up_passengers = json.loads(looked_up_booking.passengers_json or "[]")
+            except Exception:
+                looked_up_passengers = []
+    return render_template(
+        "point_to_point.html",
+        routes_data=routes_data,
+        looked_up_booking=looked_up_booking,
+        looked_up_passengers=looked_up_passengers,
+        ref_code=ref_code,
+    )
+
+
+@app.route("/api/p2p/occupied-seats")
+def api_p2p_occupied_seats():
+    route_id = request.args.get("route_id", type=int)
+    departure_date = request.args.get("date", "").strip()
+    departure_time = request.args.get("time", "").strip()
+    if not route_id or not departure_date or not departure_time:
+        return {"occupied_seats": [], "remaining_seats": 14}
+    route = db.session.get(P2PRoute, route_id)
+    cap = int(route.seat_capacity or 14) if route else 14
+    occupied = _get_occupied_seats(route_id, departure_date, departure_time)
+    return {
+        "occupied_seats": occupied,
+        "remaining_seats": max(cap - len(occupied), 0),
+        "seat_capacity": cap,
+    }
+
+
+@app.route("/point-to-point/book", methods=["POST"])
+def submit_p2p_booking():
+    route_id = request.form.get("route_id", type=int)
+    route = db.session.get(P2PRoute, route_id) if route_id else None
+    if route is None or route.status != "Active":
+        flash("Please select a valid active Point-to-Point route.", "error")
+        return redirect(url_for("point_to_point_page"))
+
+    departure_date = request.form.get("departure_date", "").strip()
+    departure_time = request.form.get("departure_time", "").strip()
+    dropoff_point = request.form.get("dropoff_point", "").strip()
+    is_round_trip = request.form.get("is_round_trip") == "1"
+    return_date = request.form.get("return_date", "").strip() if is_round_trip else ""
+    selected_seats_raw = request.form.get("selected_seats", "").strip()
+
+    seat_numbers = []
+    for tok in selected_seats_raw.split(","):
+        tok = tok.strip()
+        if tok.isdigit():
+            n = int(tok)
+            if 1 <= n <= int(route.seat_capacity or 14) and n not in seat_numbers:
+                seat_numbers.append(n)
+    seat_numbers.sort()
+
+    if not departure_date or not departure_time or not seat_numbers:
+        flash("Please choose your departure date, schedule time, and at least one seat.", "error")
+        return redirect(url_for("point_to_point_page"))
+
+    already_occupied = set(_get_occupied_seats(route.id, departure_date, departure_time))
+    conflict_seats = [s for s in seat_numbers if s in already_occupied]
+    if conflict_seats:
+        flash(
+            f"Seat(s) {', '.join(map(str, conflict_seats))} were just reserved. Please pick another available seat.",
+            "error",
+        )
+        return redirect(url_for("point_to_point_page"))
+
+    reserver_first = request.form.get("reserver_first_name", "").strip()
+    reserver_last = request.form.get("reserver_last_name", "").strip()
+    reserver_name = f"{reserver_first} {reserver_last}".strip() or request.form.get("reserver_name", "").strip() or "Passenger"
+    reserver_email = request.form.get("reserver_email", "").strip()
+    reserver_contact = request.form.get("reserver_contact", "").strip()
+    reserver_address = request.form.get("reserver_address", "").strip()
+    booking_notes = request.form.get("booking_notes", "").strip()
+
+    passengers_raw = request.form.get("passengers_json", "[]")
+    try:
+        passengers_list = json.loads(passengers_raw)
+        if not isinstance(passengers_list, list):
+            passengers_list = []
+    except Exception:
+        passengers_list = []
+
+    base_fare = float(route.fare_per_seat or 600.0)
+    srv_charge = float(route.service_charge or 50.0)
+    trip_multiplier = 2 if (is_round_trip and return_date) else 1
+
+    total_amount = 0.0
+    normalized_passengers = []
+    for idx, seat_num in enumerate(seat_numbers):
+        p_info = passengers_list[idx] if idx < len(passengers_list) and isinstance(passengers_list[idx], dict) else {}
+        p_type = (p_info.get("passenger_type") or "Regular").strip()
+        is_discounted = p_type in ("Senior Citizen", "PWD")
+        seat_fare = round(base_fare * (0.80 if is_discounted else 1.0), 2) * trip_multiplier
+        seat_srv = round(srv_charge * (0.8333 if is_discounted else 1.0), 2) * trip_multiplier
+        seat_total = round(seat_fare + seat_srv, 2)
+        total_amount += seat_total
+        normalized_passengers.append({
+            "seat": seat_num,
+            "first_name": (p_info.get("first_name") or reserver_first or "Passenger").strip(),
+            "last_name": (p_info.get("last_name") or reserver_last or "").strip(),
+            "age": str(p_info.get("age") or "").strip(),
+            "gender": (p_info.get("gender") or "").strip(),
+            "dropoff": (p_info.get("dropoff") or dropoff_point or route.destination).strip(),
+            "passenger_type": p_type,
+            "id_number": (p_info.get("id_number") or "").strip(),
+            "fare": seat_total,
+        })
+
+    booking_ref = f"P2P-{datetime.now(BUSINESS_TIMEZONE).strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+
+    file = request.files.get("receipt")
+    filename = ""
+    receipt_data = None
+    receipt_mimetype = None
+    if file and file.filename != "":
+        safe_name = secure_filename(file.filename)
+        filename = f"p2p_{booking_ref}_{safe_name}"[:200]
+        receipt_data = file.read()
+        receipt_mimetype = mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
+
+    new_booking = P2PBooking(
+        booking_ref=booking_ref,
+        route_id=route.id,
+        origin=route.origin,
+        destination=route.destination,
+        dropoff_point=dropoff_point or route.destination,
+        van_label=route.van_label,
+        departure_date=departure_date,
+        departure_time=departure_time,
+        is_round_trip=bool(is_round_trip and return_date),
+        return_date=return_date or None,
+        seat_count=len(seat_numbers),
+        selected_seats=", ".join(map(str, seat_numbers)),
+        reserver_name=reserver_name[:150],
+        reserver_email=reserver_email[:150],
+        reserver_contact=reserver_contact[:60],
+        reserver_address=reserver_address[:250],
+        booking_notes=booking_notes[:500],
+        passengers_json=json.dumps(normalized_passengers, ensure_ascii=False),
+        total_amount=round(total_amount, 2),
+        receipt=filename,
+        receipt_data=receipt_data,
+        receipt_mimetype=receipt_mimetype,
+        status="Receipt Uploaded" if receipt_data else "Pending",
+        created_at=datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %H:%M"),
+    )
+    db.session.add(new_booking)
+    db.session.commit()
+    flash(f"Seat booking confirmed! Your Reference Code is {booking_ref}.", "success")
+    return redirect(url_for("point_to_point_page", ref=booking_ref))
+
+
+@app.route("/point-to-point/upload-receipt/<booking_ref>", methods=["POST"])
+def upload_p2p_receipt(booking_ref):
+    booking = P2PBooking.query.filter(
+        db.func.upper(P2PBooking.booking_ref) == booking_ref.strip().upper()
+    ).first()
+    if booking is None:
+        flash("Booking reference not found.", "error")
+        return redirect(url_for("point_to_point_page"))
+    file = request.files.get("receipt")
+    if file and file.filename != "":
+        safe_name = secure_filename(file.filename)
+        file_bytes = file.read()
+        if file_bytes:
+            booking.receipt = f"p2p_{booking.booking_ref}_{safe_name}"[:200]
+            booking.receipt_data = file_bytes
+            booking.receipt_mimetype = mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
+            if booking.status == "Pending":
+                booking.status = "Receipt Uploaded"
+            db.session.commit()
+            flash("GCash payment receipt uploaded and saved to NeonDB!", "success")
+    return redirect(url_for("point_to_point_page", ref=booking.booking_ref))
+
+
+
+@app.route("/admin/point-to-point")
+def admin_p2p_dashboard():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    all_p2p_routes = P2PRoute.query.order_by(P2PRoute.origin, P2PRoute.destination).all()
+    all_p2p_bookings = P2PBooking.query.order_by(P2PBooking.id.desc()).all()
+    p2p_bookings_parsed = []
+    total_revenue = 0.0
+    approved_count = 0
+    pending_count = 0
+    for b in all_p2p_bookings:
+        try:
+            pax_list = json.loads(b.passengers_json or "[]")
+        except Exception:
+            pax_list = []
+        p2p_bookings_parsed.append((b, pax_list))
+        if b.status != "Cancelled":
+            total_revenue += float(b.total_amount or 0.0)
+        if b.status == "Approved":
+            approved_count += 1
+        elif b.status != "Cancelled":
+            pending_count += 1
+
+    all_p2p_messages = P2PMessage.query.order_by(P2PMessage.id.desc()).all()
+    routes_json = [_serialize_p2p_route(r) for r in all_p2p_routes]
+    return render_template(
+        "admin_p2p.html",
+        p2p_messages=all_p2p_messages,
+        p2p_routes=all_p2p_routes,
+        routes_json=routes_json,
+        p2p_bookings=all_p2p_bookings,
+        p2p_bookings_parsed=p2p_bookings_parsed,
+        total_revenue=total_revenue,
+        approved_count=approved_count,
+        pending_count=pending_count,
+        current_username=session.get("admin_username", "admin"),
+        current_role=session.get("admin_role", "Admin"),
+    )
+
+
+@app.route("/admin/p2p/route/add", methods=["POST"])
+def admin_add_p2p_route():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    origin = request.form.get("origin", "").strip()
+    destination = request.form.get("destination", "").strip()
+    dropoff_points = request.form.get("dropoff_points", "").strip()
+    departure_times = request.form.get("departure_times", "").strip() or "06:00 AM, 02:00 PM, 09:00 PM"
+    fare_per_seat = request.form.get("fare_per_seat", type=float) or 600.0
+    service_charge = request.form.get("service_charge", type=float)
+    if service_charge is None:
+        service_charge = 50.0
+    van_label = request.form.get("van_label", "").strip() or "EnAsia Tourist Van (14-Seater)"
+    terminal_address = request.form.get("terminal_address", "").strip() or "EnAsia Main Terminal"
+
+    if not origin or not destination:
+        flash("Origin and Destination are required for a Point-to-Point route.", "error")
+        return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+    new_route = P2PRoute(
+        origin=origin[:120],
+        destination=destination[:120],
+        dropoff_points=dropoff_points[:500],
+        departure_times=departure_times[:300],
+        fare_per_seat=fare_per_seat,
+        service_charge=service_charge,
+        van_label=van_label[:120],
+        terminal_address=terminal_address[:250],
+        seat_capacity=14,
+        status="Active",
+    )
+    db.session.add(new_route)
+    db.session.commit()
+    flash(f"Added Point-to-Point Route: {origin} → {destination} (₱{fare_per_seat:,.2f}/seat).", "success")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/route/edit/<int:route_id>", methods=["POST"])
+def admin_edit_p2p_route(route_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    rt = db.session.get(P2PRoute, route_id)
+    if rt is None:
+        flash("Point-to-Point route not found.", "error")
+        return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+    rt.origin = request.form.get("origin", rt.origin).strip()[:120]
+    rt.destination = request.form.get("destination", rt.destination).strip()[:120]
+    rt.dropoff_points = request.form.get("dropoff_points", rt.dropoff_points or "").strip()[:500]
+    rt.departure_times = request.form.get("departure_times", rt.departure_times or "").strip()[:300]
+    fare_val = request.form.get("fare_per_seat", type=float)
+    if fare_val is not None:
+        rt.fare_per_seat = fare_val
+    srv_val = request.form.get("service_charge", type=float)
+    if srv_val is not None:
+        rt.service_charge = srv_val
+    rt.van_label = request.form.get("van_label", rt.van_label or "").strip()[:120]
+    rt.terminal_address = request.form.get("terminal_address", rt.terminal_address or "").strip()[:250]
+    rt.status = request.form.get("status", rt.status or "Active").strip()
+    db.session.commit()
+    flash(f"Updated Point-to-Point route: {rt.origin} → {rt.destination}.", "success")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/route/delete/<int:route_id>", methods=["POST"])
+def admin_delete_p2p_route(route_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    rt = db.session.get(P2PRoute, route_id)
+    if rt:
+        label = f"{rt.origin} → {rt.destination}"
+        db.session.delete(rt)
+        db.session.commit()
+        flash(f"Deleted Point-to-Point route: {label}.", "info")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/booking/<int:booking_id>/status", methods=["POST"])
+def admin_update_p2p_booking_status(booking_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    b = db.session.get(P2PBooking, booking_id)
+    if b:
+        new_status = request.form.get("status", "Approved").strip()
+        b.status = new_status
+        db.session.commit()
+        flash(f"Updated seat booking {b.booking_ref} ({b.reserver_name}) to {new_status}.", "success")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/booking/<int:booking_id>/delete", methods=["POST"])
+def admin_delete_p2p_booking(booking_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    b = db.session.get(P2PBooking, booking_id)
+    if b:
+        ref = b.booking_ref
+        db.session.delete(b)
+        db.session.commit()
+        flash(f"Deleted Point-to-Point seat booking {ref}.", "info")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/booking/<int:booking_id>/receipt")
+def view_p2p_receipt(booking_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    b = db.session.get(P2PBooking, booking_id)
+    if b is None or not b.receipt:
+        abort(404)
+    if b.receipt_data:
+        return _send_binary_receipt(b.receipt_data, b.receipt_mimetype, b.receipt)
+    return _render_missing_legacy_receipt_page(
+        "p2p",
+        b.id,
+        b.receipt,
+        [
+            f"<strong>Booking Ref:</strong> {b.booking_ref}",
+            f"<strong>Reserver:</strong> {b.reserver_name} ({b.reserver_contact})",
+            f"<strong>Route:</strong> {b.origin} → {b.destination} (Seats: {b.selected_seats})",
+        ],
+    )
+
+
+
+@app.route("/api/p2p/messages", methods=["POST"])
+def api_submit_p2p_message():
+    data = request.get_json(silent=True) or request.form
+    sender_name = (data.get("name") or "").strip()
+    sender_email = (data.get("email") or "").strip()
+    sender_phone = (data.get("phone") or "").strip()
+    message_body = (data.get("message") or "").strip()
+
+    if not sender_name or not sender_email or not sender_phone or not message_body:
+        return {"error": "Please fill in your Name, Email, Cellphone Number, and Message."}, 400
+
+    msg = P2PMessage(
+        sender_name=sender_name[:150],
+        sender_email=sender_email[:150],
+        sender_phone=sender_phone[:60],
+        message=message_body[:2000],
+        status="Unread",
+        created_at=datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %H:%M"),
+    )
+    db.session.add(msg)
+    db.session.commit()
+    return {"ok": True, "id": msg.id, "message": "Thank you! Your message has been sent to EnAsia Admin."}, 201
+
+
+@app.route("/admin/p2p/message/<int:msg_id>/status", methods=["POST"])
+def admin_update_p2p_message_status(msg_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    m = db.session.get(P2PMessage, msg_id)
+    if m:
+        m.status = request.form.get("status", "Read").strip()
+        db.session.commit()
+        flash(f"Marked message from {m.sender_name} as {m.status}.", "success")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
+
+
+@app.route("/admin/p2p/message/<int:msg_id>/delete", methods=["POST"])
+def admin_delete_p2p_message(msg_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    m = db.session.get(P2PMessage, msg_id)
+    if m:
+        sender = m.sender_name
+        db.session.delete(m)
+        db.session.commit()
+        flash(f"Deleted message from {sender}.", "info")
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
 
 
 @app.route("/admin/vans-schedule")

@@ -31,7 +31,7 @@ office_db_bp = Blueprint("office_db", __name__, url_prefix="/admin/database")
 
 SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-USER_ROLES = {"Admin", "Editor", "View only"}
+USER_ROLES = {"Admin", "Editor", "View only", "P2P Admin"}
 PAYMENT_TYPES = {
     "Membership Fee",
     "Franchise Processing Fee",
