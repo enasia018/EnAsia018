@@ -371,6 +371,16 @@
             color: #991b1b;
         }
         .manifest-seat-box.taken small { color: #b91c1c; }
+
+        @media (max-width: 768px) {
+            .topbar { padding: 14px 16px !important; }
+            .brand-title { font-size: 1.05rem !important; }
+            .page-main { padding: 18px 12px 48px !important; }
+            .card-panel { padding: 16px 14px !important; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+            .kpi-value { font-size: 1.25rem !important; }
+        }
+
     </style>
 </head>
 <body>
@@ -478,7 +488,7 @@
         </div>
 
         <!-- Two-Column Operations Row: Add New P2P Route + Live 14-Seat Manifest Checker -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 24px;">
             <!-- Add New Point-to-Point Route -->
             <section class="card-panel" style="margin-bottom: 0;">
                 <div class="card-panel-head">

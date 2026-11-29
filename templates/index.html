@@ -190,6 +190,59 @@
             pointer-events: none !important;
         }
 
+
+        @media (max-width: 768px) {
+            .home-page .hero {
+                min-height: auto !important;
+            }
+            .home-page .hero-content {
+                padding: 36px 16px 42px !important;
+            }
+            .home-page .hero h1 {
+                font-size: clamp(2.1rem, 8.5vw, 2.8rem) !important;
+                margin: 16px 0 14px !important;
+            }
+            .home-page .hero-content p {
+                font-size: 0.96rem !important;
+            }
+            .hero-actions {
+                width: 100% !important;
+            }
+            .hero-p2p-btn-row {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                width: 100% !important;
+                gap: 12px !important;
+            }
+            .hero-button-p2p,
+            .hero-button-visayas {
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                padding: 16px 20px !important;
+                font-size: 1.08rem !important;
+                text-align: center !important;
+                justify-content: center !important;
+            }
+            .p2p-flash-banner {
+                width: 100% !important;
+                max-width: 100% !important;
+                font-size: 0.73rem !important;
+                padding: 10px 14px !important;
+                border-radius: 14px !important;
+                text-align: center !important;
+                justify-content: center !important;
+                line-height: 1.4 !important;
+            }
+            .visayas-modal-card {
+                padding: 24px 18px !important;
+                border-radius: 18px !important;
+            }
+            .visayas-modal-card h3 {
+                font-size: 1.3rem !important;
+            }
+        }
+
     </style>
 </head>
 <body class="home-page">
@@ -224,7 +277,7 @@
                 <h1 id="hero-title">Your next road trip starts here.</h1>
                 <p>Van rentals, beach tour packages and franchise opportunities with EnAsia Tourist Transport.</p>
                 <div class="hero-actions" style="flex-direction: column; align-items: flex-start; gap: 14px;">
-                    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+                    <div class="hero-p2p-btn-row" style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; width: 100%;">
                         <a href="{{ url_for('point_to_point_page') }}" target="_blank" rel="noopener noreferrer" class="hero-button hero-button-p2p">
                             🚐 To Any Point of Luzon ↗
                         </a>

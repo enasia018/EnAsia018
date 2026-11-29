@@ -927,6 +927,193 @@
             pointer-events: none !important;
         }
 
+
+        /* Mobile & Tablet Responsive Overrides for Point-to-Point Window */
+        @media (max-width: 959px) {
+            .desktop-br {
+                display: none;
+            }
+            .p2p-hero-routes,
+            .p2p-hero-copy {
+                white-space: normal !important;
+                word-wrap: break-word !important;
+                overflow-wrap: break-word !important;
+            }
+        }
+        @media (max-width: 768px) {
+            .p2p-navbar {
+                padding: 10px 12px !important;
+                gap: 8px !important;
+            }
+            .p2p-brand {
+                gap: 8px !important;
+            }
+            .p2p-brand img {
+                width: 40px !important;
+                height: 40px !important;
+            }
+            .p2p-brand-title {
+                font-size: 0.88rem !important;
+                letter-spacing: 0.04em !important;
+            }
+            .p2p-nav-links {
+                width: 100% !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                gap: 6px !important;
+            }
+            .p2p-nav-btn {
+                flex: 1 1 auto !important;
+                text-align: center !important;
+                justify-content: center !important;
+                padding: 8px 8px !important;
+                font-size: 0.72rem !important;
+                border-radius: 6px !important;
+                white-space: nowrap !important;
+            }
+            .p2p-carousel-viewport,
+            .p2p-carousel-track,
+            .p2p-hero-slide {
+                min-height: calc(100svh - 104px) !important;
+            }
+            .p2p-hero-slide {
+                padding: 28px 36px 120px !important;
+            }
+            .p2p-hero-inner {
+                padding: 0 4px !important;
+                width: 100% !important;
+            }
+            .p2p-hero-slide h1 {
+                font-size: clamp(1.75rem, 7vw, 2.35rem) !important;
+                line-height: 1.2 !important;
+                margin-bottom: 14px !important;
+            }
+            .p2p-hero-routes {
+                font-size: clamp(0.95rem, 3.8vw, 1.15rem) !important;
+                line-height: 1.42 !important;
+                margin-bottom: 14px !important;
+            }
+            .p2p-hero-copy {
+                font-size: clamp(0.84rem, 3.3vw, 0.96rem) !important;
+                line-height: 1.48 !important;
+                margin-bottom: 20px !important;
+            }
+            .p2p-hero-cta {
+                padding: 13px 28px !important;
+                font-size: 1.02rem !important;
+            }
+            .p2p-carousel-arrow {
+                width: 34px !important;
+                height: 34px !important;
+                font-size: 1.25rem !important;
+            }
+            .p2p-carousel-arrow.prev { left: 6px !important; }
+            .p2p-carousel-arrow.next { right: 6px !important; }
+            .p2p-carousel-dots {
+                bottom: 68px !important;
+                gap: 6px !important;
+                flex-wrap: wrap !important;
+                justify-content: center !important;
+                width: 90% !important;
+            }
+            .p2p-carousel-dot {
+                width: 9px !important;
+                height: 9px !important;
+            }
+            .p2p-carousel-dot.active {
+                width: 22px !important;
+            }
+            /* Prevent bottom-left Messenger & bottom-right Offline Message buttons from overlapping on mobile */
+            .messenger-chat-launcher {
+                left: 10px !important;
+                bottom: 12px !important;
+                padding: 10px 13px !important;
+                font-size: 0.74rem !important;
+                max-width: calc(48vw - 12px) !important;
+                gap: 6px !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+            .messenger-chat-launcher svg,
+            .offline-msg-launcher svg {
+                width: 17px !important;
+                height: 17px !important;
+            }
+            .offline-msg-launcher {
+                right: 10px !important;
+                bottom: 12px !important;
+                padding: 10px 13px !important;
+                font-size: 0.74rem !important;
+                max-width: calc(52vw - 12px) !important;
+                gap: 6px !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+            .offline-msg-panel {
+                left: 10px !important;
+                right: 10px !important;
+                bottom: 10px !important;
+                width: auto !important;
+                max-width: none !important;
+                max-height: 86svh !important;
+                overflow-y: auto !important;
+            }
+            /* 4-Step Booking Wizard Mobile Layout */
+            .p2p-container {
+                padding: 18px 12px 90px !important;
+            }
+            .wizard-steps {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 8px !important;
+                margin-bottom: 16px !important;
+            }
+            .wizard-step {
+                padding: 9px 10px !important;
+                gap: 8px !important;
+            }
+            .wizard-step-num {
+                width: 24px !important;
+                height: 24px !important;
+                font-size: 0.76rem !important;
+            }
+            .wizard-step-label {
+                font-size: 0.76rem !important;
+            }
+            .wizard-step-sub {
+                font-size: 0.66rem !important;
+            }
+            .p2p-card {
+                padding: 18px 14px !important;
+            }
+            .p2p-card-header h2 {
+                font-size: 1.08rem !important;
+            }
+            .form-grid-2 {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+            .btn-row {
+                flex-direction: column-reverse !important;
+                align-items: stretch !important;
+            }
+            .btn-row .btn-p2p {
+                width: 100% !important;
+                text-align: center !important;
+            }
+            .van-chassis {
+                max-width: 310px !important;
+                margin: 0 auto !important;
+                padding: 16px 14px !important;
+            }
+            .sched-table th,
+            .sched-table td {
+                padding: 10px 10px !important;
+                font-size: 0.82rem !important;
+            }
+        }
+
     </style>
 </head>
 <body>
@@ -956,11 +1143,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -972,11 +1159,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -988,11 +1175,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1004,11 +1191,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1020,11 +1207,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1036,11 +1223,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1052,11 +1239,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1068,11 +1255,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1084,11 +1271,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
@@ -1100,11 +1287,11 @@
                 <div class="p2p-hero-inner">
                     <h1>Your destination is just a<br>van ride away!</h1>
                     <p class="p2p-hero-routes">
-                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br class="desktop-br">
                         SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
                     </p>
                     <p class="p2p-hero-copy">
-                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        Reserve your van seats online and pay your booking reservation through our online payment<br class="desktop-br">
                         channels such as GCash, Paypal, Online banking, and more.
                     </p>
                     <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
