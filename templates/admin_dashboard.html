@@ -932,6 +932,7 @@
                     <select name="role">
                         <option value="Editor">Editor (Can view &amp; edit records)</option>
                         <option value="View only">View only / Viewer (Read-only)</option>
+                        <option value="P2P Admin">P2P Admin (Point-to-Point Seat Booking Only — e.g. Samar Admin)</option>
                         <option value="Admin">Admin (Full access + manage users)</option>
                     </select>
                 </div>
@@ -1035,6 +1036,17 @@
                     <p class="module-desc">Track per-van rental earnings, maintenance expenses &amp; monthly net fleet income.</p>
                 </div>
             </a>
+
+            <a href="{{ url_for('admin_p2p_dashboard') }}" target="_blank" rel="noopener noreferrer" class="module-card">
+                <div class="module-icon">💺</div>
+                <div class="module-body">
+                    <div class="module-title">
+                        <span>Point-to-Point Seat Booking</span>
+                        <span class="module-arrow">Open ↗</span>
+                    </div>
+                    <p class="module-desc">Manage Point-to-Point routes (e.g. Samar ↔ Manila), origins, drop-off points &amp; 14-seat van bookings.</p>
+                </div>
+            </a>
         </div>
 
         <!-- Executive KPI Summary Strip -->
@@ -1087,6 +1099,14 @@
                     <div class="kpi-sub">Pick-up &amp; destinations</div>
                 </div>
                 <div class="kpi-badge">📍</div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">P2P Seat Bookings</p>
+                    <p class="kpi-value">{{ (p2p_bookings | default([])) | length }}</p>
+                    <div class="kpi-sub">{{ (p2p_routes | default([])) | length }} active P2P routes</div>
+                </div>
+                <div class="kpi-badge">💺</div>
             </div>
         </div>
 
@@ -1163,13 +1183,67 @@
                     </form>
                 </div>
             </div>
+
+            <!-- Form to add Point-to-Point Seat Route (Origin, Destination & Drop-Offs) -->
+            <div class="form-card form-box">
+                <div>
+                    <div class="form-card-head">
+                        <div class="form-card-icon">💺</div>
+                        <h4>Add Point-to-Point Seat Route</h4>
+                    </div>
+                    <form action="{{ url_for('admin_add_p2p_route') }}" method="POST" class="field-stack">
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div>
+                                <label class="field-label">Origin Terminal *</label>
+                                <input type="text" name="origin" placeholder="e.g. Manila (Centris)" required>
+                            </div>
+                            <div>
+                                <label class="field-label">Destination *</label>
+                                <input type="text" name="destination" placeholder="e.g. Baguio City" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="field-label">Drop-Off Points (Comma-Separated Dropdown) *</label>
+                            <input type="text" name="dropoff_points" placeholder="e.g. SM City Baguio, Burnham Park, Session Road" required>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1.4fr 0.8fr 0.8fr; gap:8px;">
+                            <div>
+                                <label class="field-label">Departure Times *</label>
+                                <input type="text" name="departure_times" value="05:30 AM, 02:00 PM, 09:00 PM" required>
+                            </div>
+                            <div>
+                                <label class="field-label">Seat Fare (₱) *</label>
+                                <input type="number" step="0.01" name="fare_per_seat" placeholder="650" required>
+                            </div>
+                            <div>
+                                <label class="field-label">Service Fee (₱)</label>
+                                <input type="number" step="0.01" name="service_charge" value="50">
+                            </div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div>
+                                <label class="field-label">Van / Transport Label</label>
+                                <input type="text" name="van_label" value="EnAsia Tourist Van (14-Seater)">
+                            </div>
+                            <div>
+                                <label class="field-label">Terminal Pick-up Address</label>
+                                <input type="text" name="terminal_address" placeholder="e.g. Eton Centris Terminal, QC">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-add" style="width: 100%; margin-top: 4px;">+ Add Point-to-Point Route</button>
+                    </form>
+                </div>
+            </div>
         </div>
 
         <!-- Section Filter Tabs & Instant Search -->
         <div class="filter-toolbar">
             <div class="filter-tabs" id="sectionFilterTabs">
                 <button type="button" class="filter-tab active" data-target="all">All Sections</button>
-                <button type="button" class="filter-tab" data-target="sec-reservations">Reservations ({{ reservations | length }})</button>
+                <button type="button" class="filter-tab" data-target="sec-reservations">Van Reservations ({{ reservations | length }})</button>
+                <button type="button" class="filter-tab" data-target="sec-p2p-bookings">💺 P2P Seat Bookings ({{ (p2p_bookings | default([])) | length }})</button>
+                <button type="button" class="filter-tab" data-target="sec-p2p-routes">🚏 P2P Routes &amp; Drop-Offs ({{ (p2p_routes | default([])) | length }})</button>
+                <button type="button" class="filter-tab" data-target="sec-p2p-messages">✉️ P2P Messages ({{ (p2p_messages | default([])) | length }})</button>
                 <button type="button" class="filter-tab" data-target="sec-franchise-apps">Franchise Applications ({{ franchise_apps | length }})</button>
                 <button type="button" class="filter-tab" data-target="sec-tours">Tour Applications ({{ tour_apps | length }})</button>
                 <button type="button" class="filter-tab" data-target="sec-gcash">GCash Payments ({{ gcash_payments | length }})</button>
@@ -1276,6 +1350,330 @@
                 </table>
             </div>
         </section>
+
+        
+        <!-- Section P2P-A: Point-to-Point Individual Seat Bookings -->
+        <section class="section-card" data-section="sec-p2p-bookings">
+            <div class="section-card-header">
+                <div class="section-card-title">
+                    <h3>💺 Point-to-Point Van Seat Bookings (Separate from Whole-Van Rental)</h3>
+                    <span class="count-pill">{{ (p2p_bookings | default([])) | length }} seat bookings</span>
+                </div>
+                <a href="{{ url_for('point_to_point_page') }}" target="_blank" class="doc-link">Open Seat Booking Portal ↗</a>
+            </div>
+            <div class="admin-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking Ref</th>
+                            <th>Reserver Details</th>
+                            <th>Origin → Destination &amp; Drop-Off</th>
+                            <th>Departure &amp; Seat Numbers</th>
+                            <th>Passengers &amp; Discounts</th>
+                            <th>Total Fare</th>
+                            <th>GCash Receipt</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b, pax_list in (p2p_bookings_parsed | default([])) %}
+                        <tr class="searchable-row">
+                            <td>
+                                <span class="id-badge" style="background:#f5ebd6; color:#420c10; border-color:#c9a227;">{{ b.booking_ref }}</span>
+                                {% if b.created_at %}
+                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="applicant-name">{{ b.reserver_name }}</span>
+                                <span class="meta-line">📞 {{ b.reserver_contact }}</span>
+                                {% if b.reserver_email %}<span class="meta-line">✉️ {{ b.reserver_email }}</span>{% endif %}
+                                {% if b.reserver_address %}<span class="meta-line">📍 {{ b.reserver_address }}</span>{% endif %}
+                                {% if b.booking_notes %}<span class="meta-line" style="color:#9a730c;">📝 {{ b.booking_notes }}</span>{% endif %}
+                            </td>
+                            <td>
+                                <strong>{{ b.origin }} → {{ b.destination }}</strong>
+                                <span class="meta-line">📍 Drop-Off: <strong>{{ b.dropoff_point or b.destination }}</strong></span>
+                                <span class="meta-line">🚐 {{ b.van_label or 'EnAsia Tourist Van' }}</span>
+                            </td>
+                            <td>
+                                <strong>🗓️ {{ b.departure_date }} · ⏰ {{ b.departure_time }}</strong>
+                                {% if b.is_round_trip and b.return_date %}
+                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date }})</span>
+                                {% endif %}
+                                <span class="meta-line" style="margin-top:4px;">
+                                    <span class="status-badge status-info">💺 Seat(s): #{{ b.selected_seats }} ({{ b.seat_count }})</span>
+                                </span>
+                            </td>
+                            <td>
+                                {% if pax_list %}
+                                    {% for p in pax_list %}
+                                        <div style="font-size:0.79rem; margin-bottom:4px;">
+                                            <strong>Seat #{{ p.seat }}:</strong> {{ p.first_name }} {{ p.last_name }}
+                                            ({{ p.age }}y, {{ p.gender }}) —
+                                            <strong>{{ p.passenger_type }}</strong>
+                                            {% if p.id_number %}<span style="color:#b45309;">[ID: {{ p.id_number }}]</span>{% endif %}
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="meta-line">{{ b.seat_count }} passenger(s)</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong style="font-size:0.98rem; color:#420c10;">₱{{ "{:,.2f}".format(b.total_amount or 0) }}</strong>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if b.receipt %}
+                                        <a href="{{ url_for('view_p2p_receipt', booking_id=b.id) }}" target="_blank" class="doc-link">🧾 View Receipt</a>
+                                    {% else %}
+                                        <span class="meta-line">No Receipt</span>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_upload_receipt', record_type='p2p', record_id=b.id) }}" method="POST" enctype="multipart/form-data" style="display:inline;">
+                                        <label class="doc-link" style="cursor:pointer; background:#f5ebd6; color:#420c10; border:1px solid rgba(201,162,39,0.5);" title="Upload or replace receipt screenshot in NeonDB">
+                                            📤 {{ 'Replace' if b.receipt else 'Attach' }}
+                                            <input type="file" name="receipt" accept="image/*,.pdf" style="display:none;" onchange="if(this.files.length) this.form.submit();">
+                                        </label>
+                                    </form>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-badge {{ 'status-approved' if b.status == 'Approved' else ('status-info' if 'Receipt' in b.status else 'status-pending') }}">
+                                    {{ b.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if b.status != 'Approved' %}
+                                    <form action="{{ url_for('admin_update_p2p_booking_status', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Approved">
+                                        <button type="submit" class="btn btn-approve btn-sm">✓ Approve</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if b.status != 'Cancelled' %}
+                                    <form action="{{ url_for('admin_update_p2p_booking_status', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Cancelled">
+                                        <button type="submit" class="btn btn-delete btn-sm" style="background:#fff3da; color:#94620e; border-color:#e6c65a;">Cancel</button>
+                                    </form>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_delete_p2p_booking', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Permanently delete seat booking {{ b.booking_ref }}?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr class="empty-row">
+                            <td colspan="9">No Point-to-Point seat bookings submitted yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Section P2P-B: Point-to-Point Seat Routes (Origin, Destination & Drop-Off Dropdowns) -->
+        <section class="section-card" data-section="sec-p2p-routes">
+            <div class="section-card-header">
+                <div class="section-card-title">
+                    <h3>🚏 Point-to-Point Routes — Origin, Destination &amp; Drop-Off Dropdowns</h3>
+                    <span class="count-pill">{{ (p2p_routes | default([])) | length }} routes</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="const box=document.getElementById('inlineAddP2PRouteBox'); box.style.display=box.style.display==='none'?'block':'none';">
+                    ➕ Add New Route
+                </button>
+            </div>
+
+            <!-- Inline Expandable Add Route Form inside Point-to-Point Routes Section -->
+            <div id="inlineAddP2PRouteBox" style="display: block; padding: 18px 22px; background: #f7f0e4; border-bottom: 2px solid #c9a227;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <strong style="color:#420c10; font-size:0.95rem;">➕ Add New Point-to-Point Route (Origin, Destination &amp; Drop-Off Dropdown)</strong>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('inlineAddP2PRouteBox').style.display='none'">Hide Form</button>
+                </div>
+                <form action="{{ url_for('admin_add_p2p_route') }}" method="POST" style="display:grid; gap:10px;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Origin Terminal *
+                            <input type="text" name="origin" placeholder="e.g. Manila (Eton Centris, QC)" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Destination *
+                            <input type="text" name="destination" placeholder="e.g. Baguio City" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Price per Seat (₱) *
+                            <input type="number" step="0.01" name="fare_per_seat" placeholder="e.g. 650" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Service Charge (₱)
+                            <input type="number" step="0.01" name="service_charge" value="50">
+                        </label>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Drop-Off Points (Comma-Separated Dropdown Options) *
+                            <input type="text" name="dropoff_points" placeholder="e.g. SM City Baguio, Burnham Park, Session Road" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Departure Schedule Times (Comma-Separated) *
+                            <input type="text" name="departure_times" value="06:00 AM, 01:00 PM, 07:00 PM" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Van / Transport Label
+                            <input type="text" name="van_label" value="EnAsia Tourist Van (14-Seater)">
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Terminal Pick-up Address
+                            <input type="text" name="terminal_address" placeholder="e.g. Eton Centris Station Terminal, Quezon City">
+                        </label>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-primary">+ Save New Point-to-Point Route</button>
+                    </div>
+                </form>
+            </div>
+            <div class="admin-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 65px;">ID</th>
+                            <th>Origin, Destination, Drop-Off Points (Comma-Separated), Schedules &amp; Seat Fare (₱)</th>
+                            <th style="width: 100px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rt in (p2p_routes | default([])) %}
+                        <tr class="searchable-row">
+                            <td><span class="id-badge">#{{ rt.id }}</span></td>
+                            <td>
+                                <form action="{{ url_for('admin_edit_p2p_route', route_id=rt.id) }}" method="POST" style="display:grid; gap:8px;">
+                                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Origin Terminal
+                                            <input type="text" name="origin" value="{{ rt.origin }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Destination
+                                            <input type="text" name="destination" value="{{ rt.destination }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Seat Fare (₱)
+                                            <input type="number" step="0.01" name="fare_per_seat" value="{{ rt.fare_per_seat }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Service Fee (₱)
+                                            <input type="number" step="0.01" name="service_charge" value="{{ rt.service_charge }}">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Status
+                                            <select name="status">
+                                                <option value="Active" {{ 'selected' if rt.status == 'Active' else '' }}>Active</option>
+                                                <option value="Inactive" {{ 'selected' if rt.status != 'Active' else '' }}>Inactive</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Drop-Off Points (Comma-Separated Dropdown Options)
+                                            <input type="text" name="dropoff_points" value="{{ rt.dropoff_points or '' }}" placeholder="e.g. SM City Baguio, Burnham Park">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Departure Times (Comma-Separated)
+                                            <input type="text" name="departure_times" value="{{ rt.departure_times or '' }}" placeholder="05:30 AM, 02:00 PM, 09:00 PM">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Van Label
+                                            <input type="text" name="van_label" value="{{ rt.van_label or '' }}">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Terminal Pick-up Address
+                                            <input type="text" name="terminal_address" value="{{ rt.terminal_address or '' }}">
+                                        </label>
+                                    </div>
+                                    <div>
+                                        <button type="submit" class="btn btn-primary btn-sm">💾 Save Route Changes</button>
+                                    </div>
+                                </form>
+                            </td>
+                            <td style="vertical-align: middle;">
+                                <form action="{{ url_for('admin_delete_p2p_route', route_id=rt.id) }}" method="POST">
+                                    <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Delete Point-to-Point route {{ rt.origin | e }} → {{ rt.destination | e }}?');">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr class="empty-row">
+                            <td colspan="3">No Point-to-Point seat routes configured yet. Use "Add Point-to-Point Seat Route" above.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+
+        
+        <!-- Customer Offline Messages Section -->
+        <section class="section-card" data-section="sec-p2p-messages">
+            <div class="section-card-header">
+                <div class="section-card-title">
+                    <h3>✉️ Customer Offline Messages (Point-to-Point Window)</h3>
+                    <span class="count-pill">{{ (p2p_messages | default([])) | length }} messages</span>
+                </div>
+            </div>
+            <div class="admin-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">ID</th>
+                            <th style="width: 240px;">Sender Name, Email &amp; Cellphone</th>
+                            <th>Message Content</th>
+                            <th style="width: 150px;">Date Sent</th>
+                            <th style="width: 110px;">Status</th>
+                            <th style="width: 180px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for msg in (p2p_messages | default([])) %}
+                        <tr class="p2p-searchable-row searchable-row">
+                            <td><span class="id-badge">#{{ msg.id }}</span></td>
+                            <td>
+                                <span class="applicant-name">{{ msg.sender_name }}</span>
+                                <span class="meta-line" style="color:#231717; font-weight:700;">📞 {{ msg.sender_phone or 'No number provided' }}</span>
+                                <a href="mailto:{{ msg.sender_email }}" class="meta-line" style="color:#420c10; font-weight:700;">✉️ {{ msg.sender_email }}</a>
+                            </td>
+                            <td style="white-space: pre-wrap; line-height: 1.5;">{{ msg.message }}</td>
+                            <td><span class="meta-line">{{ msg.created_at or 'Just now' }}</span></td>
+                            <td>
+                                <span class="status-badge {{ 'status-approved' if msg.status == 'Read' else 'status-pending' }}">
+                                    {{ msg.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if msg.status != 'Read' %}
+                                    <form action="{{ url_for('admin_update_p2p_message_status', msg_id=msg.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Read">
+                                        <button type="submit" class="btn btn-approve btn-sm">✓ Mark Read</button>
+                                    </form>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_delete_p2p_message', msg_id=msg.id) }}" method="POST" style="display:inline;">
+                                        <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Delete message from {{ msg.sender_name | e }}?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr class="empty-row">
+                            <td colspan="6" style="text-align:center; padding:28px; color:var(--muted);">No customer offline messages received yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
 
         <!-- Section 3: Franchise Applications Management -->
         <section class="section-card" data-section="sec-franchise-apps">
@@ -1627,6 +2025,74 @@
             });
         })();
 
+    </script>
+
+
+    <script>
+        (function removeInjectedExtensionWidgets() {
+            const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
+            const ALLOWED_IDS = new Set([
+                'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+            ]);
+
+            function isExtensionWidget(el) {
+                if (!el || el.nodeType !== 1) return false;
+                if (ALLOWED_IDS.has(el.id)) return false;
+                if (el.classList && (
+                    el.classList.contains('p2p-navbar') ||
+                    el.classList.contains('p2p-carousel-viewport') ||
+                    el.classList.contains('p2p-container') ||
+                    el.classList.contains('offline-msg-launcher') ||
+                    el.classList.contains('offline-msg-panel') ||
+                    el.classList.contains('visayas-modal-backdrop') ||
+                    el.classList.contains('site-header') ||
+                    el.classList.contains('topbar') ||
+                    el.classList.contains('page-main') ||
+                    el.classList.contains('dashboard-main')
+                )) return false;
+
+                // Any element with a shadowRoot, or chrome-extension:// / moz-extension://, or fixed bottom-right circle not belonging to our site
+                if (el.shadowRoot) return true;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag.includes('-')) return true; // Custom web component injected by extension
+                const htmlStr = (el.outerHTML || '').toLowerCase();
+                if (htmlStr.includes('acrobat') || htmlStr.includes('adobe') || htmlStr.includes('chrome-extension://') || htmlStr.includes('extension://')) {
+                    return true;
+                }
+                const cs = window.getComputedStyle(el);
+                if ((cs.position === 'fixed' || cs.position === 'sticky') && !ALLOWED_IDS.has(el.id)) {
+                    return true;
+                }
+                if (el.parentElement === document.documentElement && tag !== 'HEAD' && tag !== 'BODY') {
+                    return true;
+                }
+                return false;
+            }
+
+            function sweep() {
+                if (document.documentElement) {
+                    Array.from(document.documentElement.children).forEach(child => {
+                        if (child.tagName !== 'HEAD' && child.tagName !== 'BODY') {
+                            child.remove();
+                        }
+                    });
+                }
+                if (document.body) {
+                    Array.from(document.body.children).forEach(child => {
+                        if (isExtensionWidget(child)) {
+                            child.style.setProperty('display', 'none', 'important');
+                            child.remove();
+                        }
+                    });
+                }
+            }
+
+            sweep();
+            const obs = new MutationObserver(() => sweep());
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+            setInterval(sweep, 400);
+        })();
     </script>
 
 </body>

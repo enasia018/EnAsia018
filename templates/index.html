@@ -7,6 +7,190 @@
     <meta name="description" content="Discover the Philippines with EnAsia Tourist Transport. Book a van, explore tour packages, or check availability.">
     <title>EnAsia Tourist Transport | Your next road trip starts here</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v=4) }}">
+    <style>
+        .hero-button-p2p {
+            background: linear-gradient(135deg, #ff6b00 0%, #ff8c1a 55%, #f97316 100%) !important;
+            color: #ffffff !important;
+            font-weight: 850 !important;
+            font-size: 1.32rem !important;
+            padding: 22px 52px !important;
+            min-width: 350px !important;
+            justify-content: center !important;
+            border-radius: 999px !important;
+            border: 2px solid rgba(255, 255, 255, 0.55) !important;
+            box-shadow: 0 14px 34px rgba(255, 107, 0, 0.5), 0 0 0 5px rgba(255, 140, 26, 0.25) !important;
+            text-decoration: none !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 12px !important;
+            letter-spacing: 0.02em !important;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+        }
+        .hero-button-p2p:hover {
+            transform: translateY(-3px) scale(1.02) !important;
+            box-shadow: 0 16px 38px rgba(255, 107, 0, 0.6), 0 0 0 6px rgba(255, 165, 0, 0.3) !important;
+            filter: brightness(1.06) !important;
+        }
+        @keyframes enasiaFlashPulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+                box-shadow: 0 0 16px rgba(255, 183, 3, 0.55);
+            }
+            50% {
+                opacity: 0.38;
+                transform: scale(0.985);
+                box-shadow: 0 0 4px rgba(255, 183, 3, 0.15);
+            }
+        }
+        @keyframes enasiaDotBlink {
+            0%, 100% { background-color: #fde047; box-shadow: 0 0 10px #fde047; }
+            50% { background-color: #fb923c; box-shadow: 0 0 2px #fb923c; }
+        }
+        .p2p-flash-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(20, 10, 4, 0.78);
+            border: 1px solid rgba(253, 224, 71, 0.75);
+            color: #fef08a;
+            font-size: 0.86rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 8px 18px;
+            border-radius: 999px;
+            backdrop-filter: blur(8px);
+            animation: enasiaFlashPulse 1.6s infinite ease-in-out;
+        }
+        .p2p-flash-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #fde047;
+            display: inline-block;
+            animation: enasiaDotBlink 1s infinite;
+        }
+
+        .hero-button-visayas {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 60%, #075985 100%) !important;
+            color: #ffffff !important;
+            font-weight: 850 !important;
+            font-size: 1.32rem !important;
+            padding: 22px 52px !important;
+            min-width: 350px !important;
+            justify-content: center !important;
+            border-radius: 999px !important;
+            border: 2px solid rgba(255, 255, 255, 0.55) !important;
+            box-shadow: 0 14px 34px rgba(2, 132, 199, 0.48), 0 0 0 5px rgba(56, 189, 248, 0.24) !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 12px !important;
+            letter-spacing: 0.02em !important;
+            font-family: inherit !important;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+        }
+        .hero-button-visayas:hover {
+            transform: translateY(-3px) scale(1.02) !important;
+            box-shadow: 0 16px 36px rgba(2, 132, 199, 0.58), 0 0 0 6px rgba(56, 189, 248, 0.28) !important;
+            filter: brightness(1.07) !important;
+        }
+        .visayas-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 9999;
+        }
+        .visayas-modal-backdrop.open {
+            display: flex;
+        }
+        .visayas-modal-card {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #f59e0b;
+            border-radius: 22px;
+            max-width: 480px;
+            width: 100%;
+            padding: 32px 28px;
+            text-align: center;
+            color: #ffffff;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+            animation: visayasPopIn 0.22s ease-out;
+        }
+        @keyframes visayasPopIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .visayas-modal-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: rgba(245, 158, 11, 0.18);
+            border: 2px solid #fbbf24;
+            display: grid;
+            place-items: center;
+            font-size: 1.9rem;
+            margin: 0 auto 16px auto;
+        }
+        .visayas-modal-badge {
+            display: inline-block;
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde047;
+            border: 1px solid rgba(253, 224, 71, 0.5);
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 5px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+        .visayas-modal-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.55rem;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .visayas-modal-card p {
+            margin: 0 0 22px 0;
+            font-size: 0.98rem;
+            line-height: 1.6;
+            color: #cbd5e1;
+        }
+        .visayas-modal-close {
+            background: linear-gradient(135deg, #ff6b00 0%, #f97316 100%);
+            color: #ffffff;
+            border: none;
+            font-weight: 800;
+            font-size: 0.95rem;
+            padding: 12px 30px;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(249, 115, 22, 0.4);
+        }
+        .visayas-modal-close:hover {
+            filter: brightness(1.08);
+        }
+
+
+        /* Hide browser-injected Adobe Acrobat floating widget */
+        [id*="adobe-acrobat"],
+        [class*="adobe-acrobat"],
+        [id*="acrobat-ext"],
+        [class*="acrobat-ext"],
+        div[style*="2147483647"]:not(#visayasComingSoonModal):not(#offlineMsgPanel) {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+    </style>
 </head>
 <body class="home-page">
     <header class="site-header">
@@ -39,10 +223,20 @@
                 <span class="hero-eyebrow">Driven by Safety, Defined by Trust</span>
                 <h1 id="hero-title">Your next road trip starts here.</h1>
                 <p>Van rentals, beach tour packages and franchise opportunities with EnAsia Tourist Transport.</p>
-                <div class="hero-actions">
-                    <a href="{{ url_for('rental') }}" class="hero-button hero-button-primary">Book a Van</a>
-                    <a href="{{ url_for('tour_package') }}" class="hero-button hero-button-secondary">See Tour Packages</a>
-                </div>
+                <div class="hero-actions" style="flex-direction: column; align-items: flex-start; gap: 14px;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+                        <a href="{{ url_for('point_to_point_page') }}" target="_blank" rel="noopener noreferrer" class="hero-button hero-button-p2p">
+                            🚐 To Any Point of Luzon ↗
+                        </a>
+                        <button type="button" class="hero-button hero-button-visayas" onclick="openVisayasComingSoonModal()">
+                            🏝️ Visayas Region
+                        </button>
+                    </div>
+                    <div class="p2p-flash-banner" role="status">
+                        <span class="p2p-flash-dot"></span>
+                        ✨ NEW OFFERING FROM ENASIA — Book Your Individual Van Seats Online! ✨
+                    </div>
+                </div></div>
             </div>
         </section>
 
@@ -69,5 +263,99 @@
             </a>
         </section>
     </main>
+
+    <!-- Visayas Region Coming Soon Modal -->
+    <div class="visayas-modal-backdrop" id="visayasComingSoonModal" role="dialog" aria-modal="true" aria-labelledby="visayasModalTitle" onclick="if(event.target===this) closeVisayasComingSoonModal()">
+        <div class="visayas-modal-card">
+            <div class="visayas-modal-icon">🚐</div>
+            <span class="visayas-modal-badge">✨ EnAsia Route Expansion</span>
+            <h3 id="visayasModalTitle">Visayas Region Operations Coming Soon!</h3>
+            <p>
+                Our <strong>Visayas Region</strong> point-to-point tourist van routes are launching soon! Stay tuned as EnAsia Tourist Transport expands its comfortable, safe, and convenient seat booking service to the Visayas.
+            </p>
+            <button type="button" class="visayas-modal-close" onclick="closeVisayasComingSoonModal()">Got It, Thank You!</button>
+        </div>
+    </div>
+    <script>
+        function openVisayasComingSoonModal() {
+            const modal = document.getElementById('visayasComingSoonModal');
+            if (modal) modal.classList.add('open');
+        }
+        function closeVisayasComingSoonModal() {
+            const modal = document.getElementById('visayasComingSoonModal');
+            if (modal) modal.classList.remove('open');
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeVisayasComingSoonModal();
+        });
+    </script>
+
+    <script>
+        (function removeInjectedExtensionWidgets() {
+            const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
+            const ALLOWED_IDS = new Set([
+                'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+            ]);
+
+            function isExtensionWidget(el) {
+                if (!el || el.nodeType !== 1) return false;
+                if (ALLOWED_IDS.has(el.id)) return false;
+                if (el.classList && (
+                    el.classList.contains('p2p-navbar') ||
+                    el.classList.contains('p2p-carousel-viewport') ||
+                    el.classList.contains('p2p-container') ||
+                    el.classList.contains('offline-msg-launcher') ||
+                    el.classList.contains('offline-msg-panel') ||
+                    el.classList.contains('visayas-modal-backdrop') ||
+                    el.classList.contains('site-header') ||
+                    el.classList.contains('topbar') ||
+                    el.classList.contains('page-main') ||
+                    el.classList.contains('dashboard-main')
+                )) return false;
+
+                // Any element with a shadowRoot, or chrome-extension:// / moz-extension://, or fixed bottom-right circle not belonging to our site
+                if (el.shadowRoot) return true;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag.includes('-')) return true; // Custom web component injected by extension
+                const htmlStr = (el.outerHTML || '').toLowerCase();
+                if (htmlStr.includes('acrobat') || htmlStr.includes('adobe') || htmlStr.includes('chrome-extension://') || htmlStr.includes('extension://')) {
+                    return true;
+                }
+                const cs = window.getComputedStyle(el);
+                if ((cs.position === 'fixed' || cs.position === 'sticky') && !ALLOWED_IDS.has(el.id)) {
+                    return true;
+                }
+                if (el.parentElement === document.documentElement && tag !== 'HEAD' && tag !== 'BODY') {
+                    return true;
+                }
+                return false;
+            }
+
+            function sweep() {
+                if (document.documentElement) {
+                    Array.from(document.documentElement.children).forEach(child => {
+                        if (child.tagName !== 'HEAD' && child.tagName !== 'BODY') {
+                            child.remove();
+                        }
+                    });
+                }
+                if (document.body) {
+                    Array.from(document.body.children).forEach(child => {
+                        if (isExtensionWidget(child)) {
+                            child.style.setProperty('display', 'none', 'important');
+                            child.remove();
+                        }
+                    });
+                }
+            }
+
+            sweep();
+            const obs = new MutationObserver(() => sweep());
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+            setInterval(sweep, 400);
+        })();
+    </script>
+
 </body>
 </html>

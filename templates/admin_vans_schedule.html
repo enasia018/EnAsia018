@@ -437,7 +437,7 @@
                                 </form>
                             </td>
                             <td>
-                                {% set van_reservations = reservations | selectattr('vans', 'equalto', van.name) | list %}
+                                {% set van_reservations = reservations | selectattr('vans', 'equalto', van.name) | rejectattr('address', 'equalto', 'Admin Manual Schedule') | list %}
 
                                 {% if van.schedule_date %}
                                     <div class="van-booking-list">
@@ -631,5 +631,73 @@
             });
         });
     </script>
+
+    <script>
+        (function removeInjectedExtensionWidgets() {
+            const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
+            const ALLOWED_IDS = new Set([
+                'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+            ]);
+
+            function isExtensionWidget(el) {
+                if (!el || el.nodeType !== 1) return false;
+                if (ALLOWED_IDS.has(el.id)) return false;
+                if (el.classList && (
+                    el.classList.contains('p2p-navbar') ||
+                    el.classList.contains('p2p-carousel-viewport') ||
+                    el.classList.contains('p2p-container') ||
+                    el.classList.contains('offline-msg-launcher') ||
+                    el.classList.contains('offline-msg-panel') ||
+                    el.classList.contains('visayas-modal-backdrop') ||
+                    el.classList.contains('site-header') ||
+                    el.classList.contains('topbar') ||
+                    el.classList.contains('page-main') ||
+                    el.classList.contains('dashboard-main')
+                )) return false;
+
+                // Any element with a shadowRoot, or chrome-extension:// / moz-extension://, or fixed bottom-right circle not belonging to our site
+                if (el.shadowRoot) return true;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag.includes('-')) return true; // Custom web component injected by extension
+                const htmlStr = (el.outerHTML || '').toLowerCase();
+                if (htmlStr.includes('acrobat') || htmlStr.includes('adobe') || htmlStr.includes('chrome-extension://') || htmlStr.includes('extension://')) {
+                    return true;
+                }
+                const cs = window.getComputedStyle(el);
+                if ((cs.position === 'fixed' || cs.position === 'sticky') && !ALLOWED_IDS.has(el.id)) {
+                    return true;
+                }
+                if (el.parentElement === document.documentElement && tag !== 'HEAD' && tag !== 'BODY') {
+                    return true;
+                }
+                return false;
+            }
+
+            function sweep() {
+                if (document.documentElement) {
+                    Array.from(document.documentElement.children).forEach(child => {
+                        if (child.tagName !== 'HEAD' && child.tagName !== 'BODY') {
+                            child.remove();
+                        }
+                    });
+                }
+                if (document.body) {
+                    Array.from(document.body.children).forEach(child => {
+                        if (isExtensionWidget(child)) {
+                            child.style.setProperty('display', 'none', 'important');
+                            child.remove();
+                        }
+                    });
+                }
+            }
+
+            sweep();
+            const obs = new MutationObserver(() => sweep());
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+            setInterval(sweep, 400);
+        })();
+    </script>
+
 </body>
 </html>

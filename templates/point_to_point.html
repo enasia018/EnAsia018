@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EnAsia Point-to-Point Van Seat Booking | Book Your Van Seats Online</title>
+    <style>
+        :root {
+            --bg: #eeede8;
+            --card: #ffffff;
+            --ink: #1e293b;
+            --muted: #64748b;
+            --line: #d6d3cd;
+            --blue: #0284c7;
+            --blue-dark: #0369a1;
+            --teal: #0d9488;
+            --teal-dark: #0f766e;
+            --orange: #f97316;
+            --orange-dark: #ea580c;
+            --yellow: #facc15;
+            --green: #16a34a;
+            --green-soft: #dcfce7;
+            --red: #dc2626;
+            --red-soft: #fee2e2;
+            --crimson: #420c10;
+            --gold: #c9a227;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+        }
+        /* Top Navbar */
+        .p2p-navbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #32080b 100%);
+            border-bottom: 2px solid var(--gold);
+            padding: 12px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+        }
+        .p2p-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: #ffffff;
+        }
+        .p2p-brand img {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--gold);
+            background: #ffffff;
+        }
+        .p2p-brand-title {
+            font-size: 1.18rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            display: block;
+        }
+        .p2p-brand-sub {
+            font-size: 0.73rem;
+            color: #fde047;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 700;
+            display: block;
+        }
+        .p2p-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .p2p-nav-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.15s;
+        }
+        .p2p-nav-btn:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: translateY(-1px);
+        }
+        .p2p-nav-btn.primary {
+            background: linear-gradient(135deg, #ff6b00 0%, #f97316 100%);
+            border-color: #fdba74;
+        }
+        /* Full-Screen Right-to-Left Sliding Hero Carousel (#1 like booktouristvan.com) */
+        .p2p-carousel-viewport {
+            position: relative;
+            width: 100%;
+            min-height: calc(100vh - 76px);
+            overflow: hidden;
+            background: #0f172a;
+        }
+        .p2p-carousel-track {
+            display: flex;
+            width: 100%;
+            min-height: calc(100vh - 76px);
+            transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        .p2p-carousel-track.no-transition {
+            transition: none !important;
+        }
+        .p2p-hero-slide {
+            flex: 0 0 100%;
+            width: 100%;
+            min-height: calc(100vh - 76px);
+            background-size: cover;
+            background-position: center;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 60px 56px 72px;
+            position: relative;
+        }
+        .p2p-hero-inner {
+            max-width: 1340px;
+            z-index: 2;
+            padding: 0 16px;
+        }
+        .p2p-hero-slide h1 {
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+            font-weight: 800;
+            line-height: 1.16;
+            color: #ffffff;
+            margin: 0 0 18px 0;
+            letter-spacing: -0.01em;
+            text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.8);
+        }
+        .p2p-hero-routes {
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: clamp(1.05rem, 1.65vw, 1.52rem);
+            font-weight: 800;
+            line-height: 1.38;
+            color: #ffffff;
+            margin: 0 auto 22px auto;
+            max-width: 100%;
+            white-space: nowrap;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72), 0 1px 3px rgba(0, 0, 0, 0.85);
+        }
+        .p2p-hero-copy {
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: clamp(0.92rem, 1.18vw, 1.12rem);
+            font-weight: 700;
+            line-height: 1.5;
+            color: #ffffff;
+            max-width: 100%;
+            white-space: nowrap;
+            margin: 0 auto 28px auto;
+            text-shadow: 0 2px 7px rgba(0, 0, 0, 0.78), 0 1px 2px rgba(0, 0, 0, 0.9);
+        }
+        .p2p-hero-cta {
+            background: #2b44ff;
+            color: #ffffff;
+            border: none;
+            padding: 15px 30px;
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: 1.18rem;
+            font-weight: 500;
+            border-radius: 3px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            transition: background 0.15s, transform 0.15s;
+        }
+        .p2p-hero-cta:hover {
+            background: #1d33e8;
+            transform: translateY(-2px);
+        }
+        .p2p-carousel-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(15, 23, 42, 0.48);
+            color: #ffffff;
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: background 0.15s, transform 0.15s;
+        }
+        .p2p-carousel-arrow:hover {
+            background: rgba(249, 115, 22, 0.85);
+            transform: translateY(-50%) scale(1.08);
+        }
+        .p2p-carousel-arrow.prev { left: 18px; }
+        .p2p-carousel-arrow.next { right: 18px; }
+        .p2p-carousel-dots {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        .p2p-carousel-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.42);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.25s ease;
+        }
+        .p2p-carousel-dot.active {
+            width: 32px;
+            background: #f97316;
+            border-color: #ffffff;
+        }
+
+        /* Right-to-Left Sliding Step Window Animation */
+        @keyframes slideInFromRight {
+            from {
+                opacity: 0;
+                transform: translateX(70px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        @keyframes slideInFromLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-70px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        .slide-from-right {
+            animation: slideInFromRight 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .slide-from-left {
+            animation: slideInFromLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Main Container */
+        .p2p-container {
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 32px 20px 72px;
+        }
+        .flash-msg {
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+        .flash-success { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+        .flash-error { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+        .flash-info { background: #e0f2fe; border: 1px solid #7dd3fc; color: #075985; }
+
+        /* 4-Step Wizard Progress Bar */
+        .wizard-steps {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 768px) {
+            .wizard-steps { grid-template-columns: repeat(2, 1fr); }
+        }
+        .wizard-step {
+            background: #ffffff;
+            border: 1px solid var(--line);
+            border-top: 4px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0.7;
+            transition: all 0.15s;
+        }
+        .wizard-step.active {
+            border-top-color: var(--blue);
+            opacity: 1;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
+        }
+        .wizard-step.done {
+            border-top-color: var(--green);
+            opacity: 1;
+        }
+        .wizard-step-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            color: #334155;
+            font-weight: 800;
+            font-size: 0.85rem;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .wizard-step.active .wizard-step-num {
+            background: var(--blue);
+            color: #ffffff;
+        }
+        .wizard-step.done .wizard-step-num {
+            background: var(--green);
+            color: #ffffff;
+        }
+        .wizard-step-label {
+            font-size: 0.83rem;
+            font-weight: 800;
+            color: var(--ink);
+            line-height: 1.25;
+        }
+        .wizard-step-sub {
+            font-size: 0.72rem;
+            color: var(--muted);
+            display: block;
+        }
+
+        /* Wizard Panels */
+        .p2p-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-top: 4px solid var(--blue);
+            border-radius: 12px;
+            box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+            padding: 26px 28px;
+            margin-bottom: 24px;
+        }
+        .p2p-card-header {
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .p2p-card-header h2 {
+            margin: 0;
+            font-size: 1.3rem;
+            color: #0f172a;
+        }
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+        }
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .field-group label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #334155;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .field-group input, .field-group select, .field-group textarea {
+            padding: 11px 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.94rem;
+            background: #f8fafc;
+            color: var(--ink);
+            outline: none;
+        }
+        .field-group input:focus, .field-group select:focus, .field-group textarea:focus {
+            border-color: var(--blue);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+        }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #1e293b;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+        .checkbox-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--blue);
+        }
+        .btn-row {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 22px;
+            flex-wrap: wrap;
+        }
+        .btn-p2p {
+            padding: 11px 24px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.14s, filter 0.14s;
+        }
+        .btn-p2p:hover { transform: translateY(-1px); filter: brightness(1.05); }
+        .btn-p2p-primary { background: var(--blue); color: #ffffff; }
+        .btn-p2p-teal { background: var(--teal); color: #ffffff; }
+        .btn-p2p-orange { background: var(--orange); color: #ffffff; }
+        .btn-p2p-reset { background: #e2e8f0; color: #334155; }
+
+        /* Step 2: Schedule Table & Booking Summary Strip */
+        .summary-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .summary-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-top: 3px solid var(--blue);
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .summary-box.teal {
+            background: #f0fdfa;
+            border-color: #99f6e4;
+            border-top-color: var(--teal);
+        }
+        .summary-box h4 {
+            margin: 0 0 8px 0;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+        }
+        .summary-line {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            margin-bottom: 4px;
+        }
+        .summary-line.grand {
+            border-top: 1px solid #cbd5e1;
+            padding-top: 6px;
+            margin-top: 6px;
+            font-weight: 900;
+            font-size: 1rem;
+            color: var(--teal-dark);
+        }
+        .sched-route-banner {
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            color: #ffffff;
+            padding: 14px 18px;
+            border-radius: 10px 10px 0 0;
+            font-weight: 800;
+            font-size: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .sched-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+        }
+        .sched-table th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #cbd5e1;
+        }
+        .sched-table td {
+            padding: 15px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        .sched-price {
+            color: var(--green);
+            font-weight: 900;
+            font-size: 1.05rem;
+        }
+        .sched-detail-row {
+            background: #f8fafc;
+        }
+        .amenity-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 8px 0 12px 0;
+            padding: 0;
+            list-style: none;
+        }
+        .amenity-pill {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        /* Step 3: Interactive 14-Seat Van Map */
+        .seat-selection-layout {
+            display: grid;
+            grid-template-columns: minmax(290px, 380px) 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .seat-selection-layout { grid-template-columns: 1fr; }
+        }
+        .van-chassis {
+            background: #f8fafc;
+            border: 3px solid #334155;
+            border-radius: 28px 28px 18px 18px;
+            padding: 22px 20px;
+            box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        .van-windshield {
+            background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 100%);
+            border: 2px solid #7dd3fc;
+            border-radius: 16px 16px 6px 6px;
+            text-align: center;
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: #0369a1;
+            padding: 6px;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .van-seat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+        .seat-cell {
+            height: 54px;
+            border-radius: 10px;
+            border: 2px solid #94a3b8;
+            background: #ffffff;
+            color: #1e293b;
+            font-weight: 800;
+            font-size: 0.95rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.12s, background 0.12s, border-color 0.12s;
+        }
+        .seat-cell small {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+        .seat-cell:hover:not(.disabled):not(.occupied) {
+            border-color: var(--blue);
+            transform: translateY(-2px);
+        }
+        .seat-cell.selected {
+            background: var(--green);
+            border-color: #15803d;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+        }
+        .seat-cell.selected small { color: #dcfce7; }
+        .seat-cell.occupied {
+            background: #fee2e2;
+            border-color: #f87171;
+            color: #991b1b;
+            cursor: not-allowed;
+            opacity: 0.85;
+        }
+        .seat-cell.occupied small { color: #b91c1c; }
+        .seat-cell.disabled {
+            background: #e2e8f0;
+            border-color: #cbd5e1;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+        .seat-cell.aisle {
+            border: none;
+            background: transparent;
+            cursor: default;
+        }
+        .seat-legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+        .legend-swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border: 2px solid #94a3b8;
+            background: #ffffff;
+        }
+        .legend-swatch.selected { background: var(--green); border-color: #15803d; }
+        .legend-swatch.occupied { background: #fee2e2; border-color: #f87171; }
+        .legend-swatch.driver { background: #e2e8f0; border-color: #cbd5e1; }
+
+        /* Step 4: Passenger Cards */
+        .passenger-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid var(--blue);
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+        }
+        .passenger-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .seat-pill-badge {
+            background: var(--blue);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+
+        /* Private Ride / Charter Section (#1 from booktouristvan.com) */
+        .private-ride-section {
+            background: #fffbeb;
+            border: 2px solid #fde68a;
+            border-radius: 14px;
+            padding: 28px 26px;
+            text-align: center;
+            margin-top: 32px;
+        }
+        .private-ride-section h3 {
+            color: #ea580c;
+            font-size: 1.55rem;
+            font-weight: 900;
+            margin: 0 0 6px 0;
+        }
+        .private-ride-btn {
+            background: #facc15;
+            color: #1e293b;
+            border: 2px solid #eab308;
+            font-weight: 900;
+            font-size: 0.98rem;
+            padding: 12px 28px;
+            border-radius: 999px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        [hidden] { display: none !important; }
+
+        
+        /* Floating Bottom-Left "Chat with us on Messenger" Button */
+        .messenger-chat-launcher {
+            position: fixed;
+            left: 22px;
+            bottom: 20px;
+            z-index: 9500;
+            background: linear-gradient(135deg, #0084ff 0%, #0066ff 55%, #7c3aed 100%);
+            color: #ffffff !important;
+            text-decoration: none !important;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 24px;
+            font-family: inherit;
+            font-size: 0.98rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 10px 28px rgba(0, 118, 255, 0.45);
+            transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .messenger-chat-launcher:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+        .messenger-chat-launcher svg {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        /* Floating Bottom-Right "Send us an offline message" Widget */
+        .offline-msg-launcher {
+            position: fixed;
+            right: 22px;
+            bottom: 20px;
+            z-index: 9500;
+            background: #e93345;
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 24px;
+            font-family: inherit;
+            font-size: 0.98rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 10px 28px rgba(233, 51, 69, 0.45);
+            transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .offline-msg-launcher:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+        .offline-msg-launcher svg {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+        .offline-msg-panel {
+            position: fixed;
+            right: 22px;
+            bottom: 20px;
+            width: 345px;
+            max-width: calc(100vw - 32px);
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+            overflow: hidden;
+            z-index: 9600;
+            border: 1px solid #d1d5db;
+            animation: offlineSlideUp 0.22s ease-out;
+        }
+        @keyframes offlineSlideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .offline-msg-header {
+            background: #e93345;
+            color: #ffffff;
+            padding: 20px 22px 18px;
+            position: relative;
+        }
+        .offline-msg-header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .offline-msg-header h4 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+        .offline-msg-close {
+            background: transparent;
+            border: none;
+            color: #ffffff;
+            font-size: 1.35rem;
+            font-weight: 800;
+            cursor: pointer;
+            line-height: 1;
+            padding: 2px 6px;
+        }
+        .offline-msg-header p {
+            margin: 0;
+            font-size: 0.88rem;
+            line-height: 1.45;
+            color: rgba(255, 255, 255, 0.95);
+        }
+        .offline-msg-body {
+            padding: 16px 20px 20px;
+            background: #ffffff;
+            color: #334155;
+        }
+        .offline-req-note {
+            text-align: right;
+            font-size: 0.78rem;
+            color: #475569;
+            margin: 0 0 10px 0;
+        }
+        .offline-field {
+            margin-bottom: 13px;
+        }
+        .offline-field label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+        .offline-input-wrap {
+            position: relative;
+        }
+        .offline-field input,
+        .offline-field textarea {
+            width: 100%;
+            padding: 11px 32px 11px 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-family: inherit;
+            font-size: 0.92rem;
+            color: #1e293b;
+            background: #ffffff;
+            outline: none;
+        }
+        .offline-field input:focus,
+        .offline-field textarea:focus {
+            border-color: #1497a8;
+            box-shadow: 0 0 0 3px rgba(20, 151, 168, 0.16);
+        }
+        .offline-req-badge {
+            position: absolute;
+            right: 10px;
+            top: 12px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #94a3b8;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            display: grid;
+            place-items: center;
+            pointer-events: none;
+        }
+        .offline-send-btn {
+            width: 100%;
+            background: #1497a8;
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 20px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            cursor: pointer;
+            margin-top: 4px;
+            transition: filter 0.15s, transform 0.15s;
+        }
+        .offline-send-btn:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+        .offline-status-notice {
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .offline-status-notice.ok {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .offline-status-notice.err {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+
+        /* Hide browser-injected Adobe Acrobat floating widget */
+        [id*="adobe-acrobat"],
+        [class*="adobe-acrobat"],
+        [id*="acrobat-ext"],
+        [class*="acrobat-ext"],
+        div[style*="2147483647"]:not(#visayasComingSoonModal):not(#offlineMsgPanel) {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="p2p-navbar">
+        <a href="{{ url_for('point_to_point_page') }}" class="p2p-brand" onclick="showFullHeroLanding(); return false;">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="EnAsia Logo">
+            <div>
+                <span class="p2p-brand-title" style="color: #fde047; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1.05rem;">Online Booking Reservation</span>
+            </div>
+        </a>
+        <div class="p2p-nav-links">
+            <button type="button" class="p2p-nav-btn primary" onclick="scrollToBookingWizard()">💺 BOOK NOW</button>
+            <button type="button" class="p2p-nav-btn" onclick="toggleTrackLookup()">🔍 TRACK BOOKING / UPLOAD RECEIPT</button>
+            <a href="{{ url_for('home') }}" class="p2p-nav-btn">← Main EnAsia Website</a>
+        </div>
+    </header>
+
+    <!-- Right-to-Left Sliding Hero Carousel (#1 from booktouristvan.com) -->
+    <section class="p2p-carousel-viewport" id="fullScreenHeroSection" aria-label="EnAsia Point-to-Point Highlights" {% if looked_up_booking or ref_code %}hidden{% endif %}>
+        <button type="button" class="p2p-carousel-arrow prev" aria-label="Previous slide" onclick="moveHeroSlide(-1)">‹</button>
+        <button type="button" class="p2p-carousel-arrow next" aria-label="Next slide" onclick="moveHeroSlide(1)">›</button>
+
+        <div class="p2p-carousel-track" id="heroCarouselTrack">
+            <!-- Slide 1 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/enasia-van-hero.jpeg') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 2 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_terrace1.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 3 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_beach1.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 4 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/van1.jpeg') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 5 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_terrace2.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 6 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_lagoon.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 7 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_volcano.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 8 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_highlands.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 9 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_sunset_beach.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+
+            <!-- Slide 10 -->
+            <div class="p2p-hero-slide" style="background-image: linear-gradient(180deg, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.45) 100%), url('{{ url_for('static', filename='images/p2p_dest_cove.jpg', v='ph2026') }}');">
+                <div class="p2p-hero-inner">
+                    <h1>Your destination is just a<br>van ride away!</h1>
+                    <p class="p2p-hero-routes">
+                        Clark Airport, Dau, Rosales, Baguio, Manila, Mall of Asia, SM North,<br>
+                        SM City La Union, San Juan LU, Quirino (Ilocos Sur), Bicol, Sorsogon, Matnog
+                    </p>
+                    <p class="p2p-hero-copy">
+                        Reserve your van seats online and pay your booking reservation through our online payment<br>
+                        channels such as GCash, Paypal, Online banking, and more.
+                    </p>
+                    <button type="button" class="p2p-hero-cta" onclick="scrollToBookingWizard()">Book now!</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="p2p-carousel-dots" id="heroCarouselDots">
+            <button type="button" class="p2p-carousel-dot active" aria-label="Slide 1" onclick="goToHeroSlide(0)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 2" onclick="goToHeroSlide(1)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 3" onclick="goToHeroSlide(2)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 4" onclick="goToHeroSlide(3)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 5" onclick="goToHeroSlide(4)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 6" onclick="goToHeroSlide(5)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 7" onclick="goToHeroSlide(6)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 8" onclick="goToHeroSlide(7)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 9" onclick="goToHeroSlide(8)"></button>
+            <button type="button" class="p2p-carousel-dot" aria-label="Slide 10" onclick="goToHeroSlide(9)"></button>
+        </div>
+    </section>
+
+    <main class="p2p-container" id="bookingWizardAnchor" {% if not looked_up_booking and not ref_code %}hidden{% endif %}>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-msg flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Booking Confirmation / Reference Lookup Panel -->
+        <section class="p2p-card" id="trackLookupPanel" {% if not looked_up_booking and not ref_code %}hidden{% endif %} style="border-top-color: var(--teal);">
+            <div class="p2p-card-header">
+                <h2>🎫 Track Point-to-Point Seat Booking &amp; GCash Receipt</h2>
+                <button type="button" class="btn-p2p btn-p2p-reset" onclick="document.getElementById('trackLookupPanel').hidden = true;">Close</button>
+            </div>
+            <form action="{{ url_for('point_to_point_page') }}" method="GET" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 18px;">
+                <input type="text" name="ref" value="{{ ref_code or '' }}" placeholder="Enter Booking Reference (e.g. P2P-20261128-ABCD)" style="flex:1; min-width:240px; padding:10px 13px; border:1px solid #cbd5e1; border-radius:8px;" required>
+                <button type="submit" class="btn-p2p btn-p2p-primary">Find Booking</button>
+            </form>
+
+            {% if looked_up_booking %}
+                <div class="summary-strip">
+                    <div class="summary-box">
+                        <h4>Booking Reference &amp; Status</h4>
+                        <div class="summary-line"><span>Reference Code:</span> <strong>{{ looked_up_booking.booking_ref }}</strong></div>
+                        <div class="summary-line"><span>Status:</span> <strong style="color: var(--teal-dark);">{{ looked_up_booking.status }}</strong></div>
+                        <div class="summary-line"><span>Reserver:</span> <strong>{{ looked_up_booking.reserver_name }} ({{ looked_up_booking.reserver_contact }})</strong></div>
+                    </div>
+                    <div class="summary-box">
+                        <h4>Route &amp; Selected Seats</h4>
+                        <div class="summary-line"><span>Route:</span> <strong>{{ looked_up_booking.origin }} → {{ looked_up_booking.destination }}</strong></div>
+                        <div class="summary-line"><span>Drop-off:</span> <strong>{{ looked_up_booking.dropoff_point or looked_up_booking.destination }}</strong></div>
+                        <div class="summary-line"><span>Departure:</span> <strong>{{ looked_up_booking.departure_date }} · {{ looked_up_booking.departure_time }}</strong></div>
+                        <div class="summary-line"><span>Reserved Seats:</span> <strong style="color: var(--blue);">Seat(s) #{{ looked_up_booking.selected_seats }} ({{ looked_up_booking.seat_count }} seat{{ '' if looked_up_booking.seat_count == 1 else 's' }})</strong></div>
+                    </div>
+                    <div class="summary-box teal">
+                        <h4>Fare &amp; Payment Receipt</h4>
+                        <div class="summary-line grand"><span>Grand Total:</span> <span>₱{{ "{:,.2f}".format(looked_up_booking.total_amount) }}</span></div>
+                        <form action="{{ url_for('upload_p2p_receipt', booking_ref=looked_up_booking.booking_ref) }}" method="POST" enctype="multipart/form-data" style="margin-top: 10px;">
+                            <label style="font-size:0.78rem; font-weight:700; display:block; margin-bottom:6px;">
+                                {{ '✅ Receipt Uploaded — Upload Replacement:' if looked_up_booking.receipt else '📤 Upload GCash Receipt Screenshot:' }}
+                            </label>
+                            <input type="file" name="receipt" accept="image/*,.pdf" required style="font-size:0.8rem; width:100%; margin-bottom:8px;">
+                            <button type="submit" class="btn-p2p btn-p2p-teal" style="width:100%; padding:8px 12px;">Save Receipt</button>
+                        </form>
+                    </div>
+                </div>
+            {% elif ref_code %}
+                <p style="color: var(--red); font-weight:700;">No Point-to-Point seat booking found with reference code "{{ ref_code }}".</p>
+            {% endif %}
+        </section>
+
+        <!-- 4-Step Progress Bar -->
+        <div class="wizard-steps">
+            <div class="wizard-step active" id="stepIndicator1">
+                <div class="wizard-step-num">1</div>
+                <div>
+                    <span class="wizard-step-label">Search Route &amp; Date</span>
+                    <span class="wizard-step-sub">Origin, destination &amp; seats</span>
+                </div>
+            </div>
+            <div class="wizard-step" id="stepIndicator2">
+                <div class="wizard-step-num">2</div>
+                <div>
+                    <span class="wizard-step-label">Select Schedule</span>
+                    <span class="wizard-step-sub">Departure time &amp; fare</span>
+                </div>
+            </div>
+            <div class="wizard-step" id="stepIndicator3">
+                <div class="wizard-step-num">3</div>
+                <div>
+                    <span class="wizard-step-label">Select Van Seats</span>
+                    <span class="wizard-step-sub">Interactive 14-seat layout</span>
+                </div>
+            </div>
+            <div class="wizard-step" id="stepIndicator4">
+                <div class="wizard-step-num">4</div>
+                <div>
+                    <span class="wizard-step-label">Passenger Details</span>
+                    <span class="wizard-step-sub">Discounts &amp; GCash payment</span>
+                </div>
+            </div>
+        </div>
+
+        <form id="p2pMasterForm" action="{{ url_for('submit_p2p_booking') }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="route_id" id="hiddenRouteId">
+            <input type="hidden" name="departure_time" id="hiddenDepartureTime">
+            <input type="hidden" name="selected_seats" id="hiddenSelectedSeats">
+            <input type="hidden" name="passengers_json" id="hiddenPassengersJson">
+            <input type="hidden" name="is_round_trip" id="hiddenIsRoundTrip" value="0">
+
+            <!-- STEP 1: CREATE NEW BOOKING -->
+            <section class="p2p-card" id="wizardStep1">
+                <div class="p2p-card-header">
+                    <h2>Create New Point-to-Point Seat Booking</h2>
+                    <span style="font-size: 0.82rem; font-weight: 700; color: var(--blue);">Mode: Land (14-Seater Tourist Van)</span>
+                </div>
+
+                {% if not routes_data %}
+                    <p style="color: var(--red); font-weight: 700;">No active Point-to-Point routes configured yet. Please add routes in the Admin Dashboard.</p>
+                {% else %}
+                <div class="form-grid-2">
+                    <div class="field-group">
+                        <label for="p2pDestination">Destination *</label>
+                        <select id="p2pDestination" required>
+                            <option value="">-- Select Destination --</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="p2pOrigin">Origin Terminal *</label>
+                        <select id="p2pOrigin" required disabled>
+                            <option value="">-- Select Destination First --</option>
+                        </select>
+                    </div>
+                    <div class="field-group" id="dropoffFieldGroup">
+                        <label for="p2pDropoff">Main Drop-Off Point</label>
+                        <select id="p2pDropoff" name="dropoff_point">
+                            <option value="">-- Select Route First --</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="p2pSeatCount">Seat Count *</label>
+                        <input type="number" id="p2pSeatCount" min="1" max="14" value="1" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="p2pDepartureDate">Departure Date *</label>
+                        <input type="date" id="p2pDepartureDate" name="departure_date" required>
+                    </div>
+                    <div class="field-group" id="returnDateGroup" hidden>
+                        <label for="p2pReturnDate">Return Date *</label>
+                        <input type="date" id="p2pReturnDate" name="return_date">
+                    </div>
+                </div>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" id="p2pRoundTripCheck">
+                    <span>Round Trip Booking</span>
+                </label>
+
+                <div class="btn-row">
+                    <button type="button" class="btn-p2p btn-p2p-reset" onclick="resetStep1()">RESET</button>
+                    <button type="button" class="btn-p2p btn-p2p-primary" onclick="goToStep2()">SEARCH SCHEDULES →</button>
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- STEP 2: SCHEDULE SELECTION & FARE DISCOVERY -->
+            <section class="p2p-card" id="wizardStep2" hidden>
+                <div class="p2p-card-header">
+                    <h2>Select Departure Schedule</h2>
+                    <button type="button" class="btn-p2p btn-p2p-reset" onclick="showStep(1)">← Modify Search</button>
+                </div>
+
+                <div class="summary-strip">
+                    <div class="summary-box">
+                        <h4>Departure Summary</h4>
+                        <div class="summary-line"><span>Origin:</span> <strong id="sumOrigin">--</strong></div>
+                        <div class="summary-line"><span>Destination:</span> <strong id="sumDestination">--</strong></div>
+                        <div class="summary-line"><span>Drop-Off Point:</span> <strong id="sumDropoff">--</strong></div>
+                    </div>
+                    <div class="summary-box">
+                        <h4>Trip Detail</h4>
+                        <div class="summary-line"><span>Departure Date:</span> <strong id="sumDate">--</strong></div>
+                        <div class="summary-line"><span>Requested Seats:</span> <strong id="sumSeats">--</strong></div>
+                        <div class="summary-line"><span>Trip Type:</span> <strong id="sumTripType">One-Way</strong></div>
+                    </div>
+                    <div class="summary-box teal">
+                        <h4>Booking Summary</h4>
+                        <div class="summary-line"><span>Base Seat Fare:</span> <strong id="sumBaseFare">₱0.00</strong></div>
+                        <div class="summary-line"><span>Service Charge:</span> <strong id="sumServiceCharge">₱0.00</strong></div>
+                        <div class="summary-line grand"><span>Estimated Total:</span> <span id="sumEstTotal">₱0.00</span></div>
+                    </div>
+                </div>
+
+                <div class="sched-route-banner">
+                    <span id="schedRouteBannerText">ORIGIN TO DESTINATION</span>
+                    <span style="font-size: 0.8rem; font-weight: 600;">Select a departure time below</span>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="sched-table">
+                        <thead>
+                            <tr>
+                                <th>Transport</th>
+                                <th>Departure Time</th>
+                                <th>Price per Seat</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- STEP 3: REAL-TIME INTERACTIVE 14-SEAT VAN DIAGRAM -->
+            <section class="p2p-card" id="wizardStep3" hidden>
+                <div class="p2p-card-header">
+                    <h2>Select Your Van Seats (14-Seater Layout)</h2>
+                    <button type="button" class="btn-p2p btn-p2p-reset" onclick="showStep(2)">← Back to Schedules</button>
+                </div>
+
+                <div class="flash-msg flash-info" style="margin-bottom: 18px;">
+                    ℹ️ Click on any white <strong>Available</strong> seat below to select your <strong id="targetSeatCountLabel">1</strong> seat(s). Seats shown in red are already reserved for this departure.
+                </div>
+
+                <div class="seat-selection-layout">
+                    <div class="van-chassis">
+                        <div class="van-windshield">Front Windshield · EnAsia Tourist Van</div>
+                        <div class="van-seat-grid" id="vanSeatGrid"></div>
+                    </div>
+
+                    <div>
+                        <div class="seat-legend">
+                            <span class="legend-item"><span class="legend-swatch"></span> Available</span>
+                            <span class="legend-item"><span class="legend-swatch selected"></span> Selected Seat</span>
+                            <span class="legend-item"><span class="legend-swatch occupied"></span> Reserved / Taken</span>
+                            <span class="legend-item"><span class="legend-swatch driver"></span> Driver / N/A</span>
+                        </div>
+
+                        <div class="summary-box teal" style="margin-bottom: 18px;">
+                            <h4>Seat Selection Status</h4>
+                            <div class="summary-line"><span>Route:</span> <strong id="seatStepRoute">--</strong></div>
+                            <div class="summary-line"><span>Schedule:</span> <strong id="seatStepSchedule">--</strong></div>
+                            <div class="summary-line"><span>Seats Needed:</span> <strong id="seatStepNeeded">1</strong></div>
+                            <div class="summary-line grand"><span>Selected Seat Number(s):</span> <span id="seatStepChosen">None yet</span></div>
+                        </div>
+
+                        <div class="btn-row" style="justify-content: flex-start;">
+                            <button type="button" class="btn-p2p btn-p2p-teal" id="btnProceedToStep4" onclick="goToStep4()" disabled>
+                                PROCEED TO PASSENGER DETAILS →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: RESERVER & PASSENGER DETAILS + DISCOUNT CALCULATOR -->
+            <section class="p2p-card" id="wizardStep4" hidden>
+                <div class="p2p-card-header">
+                    <h2>Reserver &amp; Passenger Details</h2>
+                    <button type="button" class="btn-p2p btn-p2p-reset" onclick="showStep(3)">← Change Seats</button>
+                </div>
+
+                <div class="summary-strip">
+                    <div class="summary-box">
+                        <h4>Selected Trip &amp; Seats</h4>
+                        <div class="summary-line"><span>Route:</span> <strong id="step4Route">--</strong></div>
+                        <div class="summary-line"><span>Departure:</span> <strong id="step4DateTime">--</strong></div>
+                        <div class="summary-line"><span>Seat Number(s):</span> <strong id="step4Seats" style="color: var(--green);">--</strong></div>
+                    </div>
+                    <div class="summary-box teal">
+                        <h4>Live Booking Summary (Senior / PWD 20% Off Applied)</h4>
+                        <div class="summary-line"><span>Regular / Discounted Fares:</span> <strong id="step4FareSub">₱0.00</strong></div>
+                        <div class="summary-line"><span>Service Charges:</span> <strong id="step4ServiceSub">₱0.00</strong></div>
+                        <div class="summary-line grand"><span>Grand Total to Pay:</span> <span id="step4GrandTotal">₱0.00</span></div>
+                    </div>
+                </div>
+
+                <h3 style="margin: 18px 0 12px 0; color: #0f172a;">1. Reserver Contact Information</h3>
+                <div class="form-grid-2">
+                    <div class="field-group">
+                        <label>First Name *</label>
+                        <input type="text" name="reserver_first_name" id="resFirstName" required oninput="syncFirstPassengerIfChecked()">
+                    </div>
+                    <div class="field-group">
+                        <label>Last Name *</label>
+                        <input type="text" name="reserver_last_name" id="resLastName" required oninput="syncFirstPassengerIfChecked()">
+                    </div>
+                    <div class="field-group">
+                        <label>Mobile Number (+63 / 09...) *</label>
+                        <input type="text" name="reserver_contact" id="resContact" placeholder="e.g. 09171234567" required>
+                    </div>
+                    <div class="field-group">
+                        <label>E-Mail Address</label>
+                        <input type="email" name="reserver_email" id="resEmail" placeholder="you@example.com">
+                    </div>
+                    <div class="field-group">
+                        <label>Complete Address *</label>
+                        <input type="text" name="reserver_address" id="resAddress" required oninput="syncFirstPassengerIfChecked()">
+                    </div>
+                    <div class="field-group">
+                        <label>Booking Notes (Luggage, Special Assistance, Pets)</label>
+                        <input type="text" name="booking_notes" placeholder="Optional notes for the driver/dispatcher">
+                    </div>
+                </div>
+
+                <label class="checkbox-row" style="margin-top: 12px;">
+                    <input type="checkbox" id="reserverIsPassengerCheck" checked onchange="syncFirstPassengerIfChecked()">
+                    <span>I'm also Passenger #1 (Auto-fill my name onto the first selected seat)</span>
+                </label>
+
+                <h3 style="margin: 24px 0 12px 0; color: #0f172a;">2. Passenger Details per Seat (Regular / Senior Citizen / PWD)</h3>
+                <div id="passengersContainer"></div>
+
+                <h3 style="margin: 24px 0 12px 0; color: #0f172a;">3. GCash Payment &amp; Receipt Upload (Optional Now or Upload Later)</h3>
+                <div class="summary-box" style="background: #fffbeb; border-color: #fde68a; border-top-color: var(--orange);">
+                    <p style="margin: 0 0 10px 0; font-size: 0.9rem;">
+                        💳 You may attach your <strong>GCash Payment Receipt screenshot</strong> below to speed up seat approval, or submit your seat reservation first and upload your receipt using your Booking Reference Code.
+                    </p>
+                    <div class="form-grid-2" style="align-items: center;">
+                        <div class="field-group">
+                            <label>Attach GCash Receipt Screenshot (JPG / PNG / PDF)</label>
+                            <input type="file" name="receipt" accept="image/*,.pdf">
+                        </div>
+                        <div style="font-size: 0.85rem; color: #78350f;">
+                            <strong>Saved Directly in EnAsia NeonDB:</strong> Your uploaded receipt is stored permanently in our database and linked to your seat numbers.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="btn-row">
+                    <button type="button" class="btn-p2p btn-p2p-reset" onclick="showStep(3)">← Back to Seat Map</button>
+                    <button type="submit" class="btn-p2p btn-p2p-orange" onclick="return preparePassengersSubmission()">
+                        ✓ CONFIRM &amp; BOOK VAN SEATS NOW
+                    </button>
+                </div>
+            </section>
+        </form>
+
+        <!-- NEED A PRIVATE RIDE? Section (#1 from booktouristvan.com) -->
+        <section class="private-ride-section">
+            <h3>NEED A PRIVATE RIDE FOR YOUR WHOLE GROUP?</h3>
+            <p style="margin: 0 0 8px 0; color: #475569; font-size: 0.95rem;">
+                Want to charter an entire van exclusively for your family, company outing, or tour?
+            </p>
+            <button type="button" class="private-ride-btn" onclick="document.getElementById('privateRideDrawer').hidden = !document.getElementById('privateRideDrawer').hidden;">
+                🚐 RENT A PRIVATE VAN NOW!
+            </button>
+            <div id="privateRideDrawer" hidden style="margin-top: 18px; text-align: left; background: #ffffff; padding: 20px; border-radius: 12px; border: 1px solid #fde68a;">
+                <p style="margin: 0 0 12px 0; font-weight: 700; color: #1e293b;">
+                    EnAsia offers dedicated whole-van charter rentals with instant destination rate quotes:
+                </p>
+                <a href="{{ url_for('rental') }}" class="btn-p2p btn-p2p-orange" style="text-decoration: none; display: inline-block;">
+                    Go to EnAsia Whole-Van Rental Form →
+                </a>
+            </div>
+        </section>
+    </main>
+
+
+    <!-- Floating Bottom-Left "Chat with us on Messenger" Button -->
+    <a href="https://m.me/EnAsiaDz8" target="_blank" rel="noopener noreferrer" class="messenger-chat-launcher" id="messengerChatLauncher">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.13.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.88.24 1.83.37 2.88.37 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.95 7.57-2.92 4.64c-.47.74-1.47.93-2.17.41l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.18-.69-.63l2.92-4.64c.47-.74 1.47-.93 2.17-.41l2.34 1.75c.21.16.51.16.72 0l3.16-2.4c.42-.32.97.18.69.63z"/>
+        </svg>
+        <span>Chat with us on Messenger</span>
+    </a>
+
+    <!-- Floating Bottom-Right "Send us an offline message" Button & Slide-Up Card -->
+    <button type="button" class="offline-msg-launcher" id="offlineMsgLauncher" onclick="toggleOfflineMsgPanel(true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+        </svg>
+        <span>Send us an offline message</span>
+    </button>
+
+    <div class="offline-msg-panel" id="offlineMsgPanel" hidden>
+        <div class="offline-msg-header">
+            <div class="offline-msg-header-top">
+                <h4>Send us an offline message</h4>
+                <button type="button" class="offline-msg-close" aria-label="Minimize message box" onclick="toggleOfflineMsgPanel(false)">⌄</button>
+            </div>
+            <p>We're not around but we still want to hear from you! Leave us a note:</p>
+        </div>
+        <div class="offline-msg-body">
+            <p class="offline-req-note">* indicates a required field</p>
+            <div id="offlineMsgNotice" class="offline-status-notice" hidden></div>
+            <form id="offlineMsgForm" onsubmit="return submitOfflineMessage(event)">
+                <div class="offline-field">
+                    <label for="offlineNameInput">Name*</label>
+                    <div class="offline-input-wrap">
+                        <input type="text" id="offlineNameInput" placeholder="Enter your name..." required>
+                        <span class="offline-req-badge">*</span>
+                    </div>
+                </div>
+                <div class="offline-field">
+                    <label for="offlineEmailInput">Email*</label>
+                    <div class="offline-input-wrap">
+                        <input type="email" id="offlineEmailInput" placeholder="Enter your email..." required>
+                        <span class="offline-req-badge">*</span>
+                    </div>
+                </div>
+                <div class="offline-field">
+                    <label for="offlinePhoneInput">Cellphone Number*</label>
+                    <div class="offline-input-wrap">
+                        <input type="tel" id="offlinePhoneInput" placeholder="Enter your cellphone number..." required>
+                        <span class="offline-req-badge">*</span>
+                    </div>
+                </div>
+                <div class="offline-field">
+                    <label for="offlineBodyInput">Message*</label>
+                    <div class="offline-input-wrap">
+                        <textarea id="offlineBodyInput" rows="4" placeholder="Write your message or inquiry..." required></textarea>
+                        <span class="offline-req-badge">*</span>
+                    </div>
+                </div>
+                <button type="submit" class="offline-send-btn" id="offlineSendBtn">SEND</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const ROUTES_DATA = {{ routes_data | tojson }};
+        let selectedRoute = null;
+        let selectedTime = '';
+        let requestedSeatCount = 1;
+        let occupiedSeats = [];
+        let chosenSeats = [];
+
+        // Seamless Right-to-Left Sliding Hero Carousel (like booktouristvan.com)
+        let currentHeroSlide = 0;
+        let totalRealSlides = 10;
+        let isHeroTransitioning = false;
+        let heroAutoTimer = null;
+
+        (function initHeroCarousel() {
+            const track = document.getElementById('heroCarouselTrack');
+            if (!track) return;
+            const slides = track.querySelectorAll('.p2p-hero-slide');
+            totalRealSlides = slides.length;
+            if (totalRealSlides > 1) {
+                // Clone first slide at the end so advancing from last -> first also slides smoothly right-to-left
+                const firstClone = slides[0].cloneNode(true);
+                firstClone.setAttribute('aria-hidden', 'true');
+                track.appendChild(firstClone);
+            }
+
+            track.addEventListener('transitionend', () => {
+                if (currentHeroSlide === totalRealSlides) {
+                    track.classList.add('no-transition');
+                    currentHeroSlide = 0;
+                    track.style.transform = 'translateX(0%)';
+                    void track.offsetWidth; // Force reflow before re-enabling transition
+                    track.classList.remove('no-transition');
+                }
+                isHeroTransitioning = false;
+            });
+
+            startHeroAutoSlide();
+        })();
+
+        function updateHeroDots() {
+            const activeDotIdx = currentHeroSlide % totalRealSlides;
+            document.querySelectorAll('#heroCarouselDots .p2p-carousel-dot').forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === activeDotIdx);
+            });
+        }
+
+        function moveHeroSlide(delta) {
+            const track = document.getElementById('heroCarouselTrack');
+            if (!track || isHeroTransitioning) return;
+            startHeroAutoSlide(); // reset timer on manual click
+
+            if (delta > 0) {
+                isHeroTransitioning = true;
+                currentHeroSlide += 1;
+                track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+                updateHeroDots();
+            } else {
+                if (currentHeroSlide === 0) {
+                    track.classList.add('no-transition');
+                    currentHeroSlide = totalRealSlides;
+                    track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+                    void track.offsetWidth;
+                    track.classList.remove('no-transition');
+                }
+                isHeroTransitioning = true;
+                currentHeroSlide -= 1;
+                track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+                updateHeroDots();
+            }
+        }
+
+        function goToHeroSlide(index) {
+            const track = document.getElementById('heroCarouselTrack');
+            if (!track || isHeroTransitioning || index === (currentHeroSlide % totalRealSlides)) return;
+            startHeroAutoSlide();
+            isHeroTransitioning = true;
+            currentHeroSlide = index;
+            track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+            updateHeroDots();
+        }
+
+        function startHeroAutoSlide() {
+            if (heroAutoTimer) clearInterval(heroAutoTimer);
+            heroAutoTimer = setInterval(() => {
+                moveHeroSlide(1);
+            }, 9500);
+        }
+
+        function showFullHeroLanding() {
+            const hero = document.getElementById('fullScreenHeroSection');
+            const main = document.getElementById('bookingWizardAnchor');
+            if (main) main.hidden = true;
+            if (hero) {
+                hero.hidden = false;
+                hero.classList.remove('slide-from-left');
+                void hero.offsetWidth;
+                hero.classList.add('slide-from-left');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function scrollToBookingWizard() {
+            const hero = document.getElementById('fullScreenHeroSection');
+            const main = document.getElementById('bookingWizardAnchor');
+            if (hero) hero.hidden = true;
+            if (main) {
+                main.hidden = false;
+                main.classList.remove('slide-from-right');
+                void main.offsetWidth;
+                main.classList.add('slide-from-right');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleTrackLookup() {
+            scrollToBookingWizard();
+            const p = document.getElementById('trackLookupPanel');
+            if (p) {
+                p.hidden = false;
+                p.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        let currentWizardStep = 1;
+        function showStep(stepNum) {
+            const slideClass = (stepNum >= currentWizardStep) ? 'slide-from-right' : 'slide-from-left';
+            currentWizardStep = stepNum;
+            for (let i = 1; i <= 4; i++) {
+                const sec = document.getElementById('wizardStep' + i);
+                const ind = document.getElementById('stepIndicator' + i);
+                if (sec) {
+                    sec.classList.remove('slide-from-right', 'slide-from-left');
+                    sec.hidden = (i !== stepNum);
+                    if (i === stepNum) {
+                        void sec.offsetWidth;
+                        sec.classList.add(slideClass);
+                    }
+                }
+                if (ind) {
+                    ind.classList.toggle('active', i === stepNum);
+                    ind.classList.toggle('done', i < stepNum);
+                }
+            }
+            scrollToBookingWizard();
+        }
+
+        // Initialize Step 1 Dropdowns from ROUTES_DATA (Admin Dashboard routes)
+        (function initStep1() {
+            const destSelect = document.getElementById('p2pDestination');
+            const origSelect = document.getElementById('p2pOrigin');
+            const dropSelect = document.getElementById('p2pDropoff');
+            const dateInput = document.getElementById('p2pDepartureDate');
+            const retInput = document.getElementById('p2pReturnDate');
+            const rtCheck = document.getElementById('p2pRoundTripCheck');
+            const retGroup = document.getElementById('returnDateGroup');
+
+            if (!destSelect) return;
+
+            const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+            dateInput.min = new Date().toISOString().slice(0, 10);
+            dateInput.value = tomorrow;
+            retInput.min = tomorrow;
+
+            const destinations = [...new Set(ROUTES_DATA.map(r => r.destination))];
+            destinations.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                destSelect.appendChild(opt);
+            });
+
+            destSelect.addEventListener('change', () => {
+                const chosenDest = destSelect.value;
+                origSelect.innerHTML = '<option value="">-- Select Origin Terminal --</option>';
+                dropSelect.innerHTML = '<option value="">-- Select Origin First --</option>';
+                if (!chosenDest) {
+                    origSelect.disabled = true;
+                    return;
+                }
+                const matchingRoutes = ROUTES_DATA.filter(r => r.destination === chosenDest);
+                matchingRoutes.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = String(r.id);
+                    opt.textContent = r.origin + ' (₱' + r.fare_per_seat.toFixed(2) + '/seat)';
+                    origSelect.appendChild(opt);
+                });
+                origSelect.disabled = false;
+                if (matchingRoutes.length === 1) {
+                    origSelect.value = String(matchingRoutes[0].id);
+                    origSelect.dispatchEvent(new Event('change'));
+                }
+            });
+
+            origSelect.addEventListener('change', () => {
+                const routeId = parseInt(origSelect.value || '0', 10);
+                selectedRoute = ROUTES_DATA.find(r => r.id === routeId) || null;
+                dropSelect.innerHTML = '';
+                if (!selectedRoute) {
+                    dropSelect.innerHTML = '<option value="">-- Select Route First --</option>';
+                    return;
+                }
+                const pts = selectedRoute.dropoff_points && selectedRoute.dropoff_points.length
+                    ? selectedRoute.dropoff_points
+                    : [selectedRoute.destination];
+                pts.forEach(pt => {
+                    const opt = document.createElement('option');
+                    opt.value = pt;
+                    opt.textContent = pt;
+                    dropSelect.appendChild(opt);
+                });
+            });
+
+            rtCheck.addEventListener('change', () => {
+                retGroup.hidden = !rtCheck.checked;
+                document.getElementById('hiddenIsRoundTrip').value = rtCheck.checked ? '1' : '0';
+                if (rtCheck.checked && !retInput.value) {
+                    retInput.value = dateInput.value;
+                }
+            });
+        })();
+
+        function resetStep1() {
+            const destSelect = document.getElementById('p2pDestination');
+            if (destSelect) {
+                destSelect.value = '';
+                destSelect.dispatchEvent(new Event('change'));
+            }
+            document.getElementById('p2pSeatCount').value = '1';
+            document.getElementById('p2pRoundTripCheck').checked = false;
+            document.getElementById('returnDateGroup').hidden = true;
+        }
+
+        function goToStep2() {
+            const origSelect = document.getElementById('p2pOrigin');
+            const routeId = parseInt((origSelect && origSelect.value) || '0', 10);
+            selectedRoute = ROUTES_DATA.find(r => r.id === routeId) || null;
+            const depDate = document.getElementById('p2pDepartureDate').value;
+            requestedSeatCount = parseInt(document.getElementById('p2pSeatCount').value || '1', 10);
+            const isRT = document.getElementById('p2pRoundTripCheck').checked;
+            const retDate = document.getElementById('p2pReturnDate').value;
+
+            if (!selectedRoute) {
+                alert('Please select your Destination and Origin Terminal.');
+                return;
+            }
+            if (!depDate) {
+                alert('Please select your Departure Date.');
+                return;
+            }
+            if (!Number.isInteger(requestedSeatCount) || requestedSeatCount < 1 || requestedSeatCount > 14) {
+                alert('Seat count must be between 1 and 14.');
+                return;
+            }
+            if (isRT && (!retDate || retDate < depDate)) {
+                alert('Please pick a valid Return Date on or after your Departure Date.');
+                return;
+            }
+
+            document.getElementById('hiddenRouteId').value = String(selectedRoute.id);
+            const dropVal = document.getElementById('p2pDropoff').value || selectedRoute.destination;
+            const mult = isRT ? 2 : 1;
+            const baseSub = selectedRoute.fare_per_seat * requestedSeatCount * mult;
+            const srvSub = selectedRoute.service_charge * requestedSeatCount * mult;
+
+            document.getElementById('sumOrigin').textContent = selectedRoute.origin;
+            document.getElementById('sumDestination').textContent = selectedRoute.destination;
+            document.getElementById('sumDropoff').textContent = dropVal;
+            document.getElementById('sumDate').textContent = depDate + (isRT ? (' → Return: ' + retDate) : '');
+            document.getElementById('sumSeats').textContent = requestedSeatCount + ' seat(s)';
+            document.getElementById('sumTripType').textContent = isRT ? 'Round Trip' : 'One-Way';
+            document.getElementById('sumBaseFare').textContent = '₱' + baseSub.toFixed(2);
+            document.getElementById('sumServiceCharge').textContent = '₱' + srvSub.toFixed(2);
+            document.getElementById('sumEstTotal').textContent = '₱' + (baseSub + srvSub).toFixed(2);
+            document.getElementById('schedRouteBannerText').textContent =
+                selectedRoute.origin.toUpperCase() + ' TO ' + selectedRoute.destination.toUpperCase();
+
+            // Render schedules table
+            const tbody = document.getElementById('scheduleTableBody');
+            tbody.innerHTML = '';
+            const times = (selectedRoute.departure_times && selectedRoute.departure_times.length)
+                ? selectedRoute.departure_times
+                : ['06:00 AM', '02:00 PM', '09:00 PM'];
+
+            times.forEach((timeStr, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <strong style="color:#0f172a; display:block;">🚐 ${selectedRoute.van_label}</strong>
+                        <small style="color:#64748b;">EnAsia Tourist Transport · 14-Seater Express</small>
+                    </td>
+                    <td><strong style="font-size:1rem;">🇵🇭 ${timeStr}</strong></td>
+                    <td><span class="sched-price">₱${selectedRoute.fare_per_seat.toFixed(2)}</span> <small style="color:#64748b;">/ seat</small></td>
+                    <td style="text-align:right;">
+                        <button type="button" class="btn-p2p btn-p2p-primary" onclick="toggleScheduleDetails(${idx})">SELECT</button>
+                    </td>
+                `;
+                const detailTr = document.createElement('tr');
+                detailTr.id = 'schedDetailRow_' + idx;
+                detailTr.className = 'sched-detail-row';
+                detailTr.hidden = true;
+                detailTr.innerHTML = `
+                    <td colspan="4" style="padding: 16px 20px;">
+                        <strong style="color:#0f172a; font-size:0.88rem;">Included Vehicle Amenities &amp; Safety Compliance:</strong>
+                        <ul class="amenity-list">
+                            <li class="amenity-pill">❄️ Airconditioned</li>
+                            <li class="amenity-pill">🛰️ GPS Equipped</li>
+                            <li class="amenity-pill">🛡️ Passenger Insurance (PAMI)</li>
+                            <li class="amenity-pill">🛡️ Comprehensive Insurance</li>
+                            <li class="amenity-pill">📋 LTFRB Franchise</li>
+                        </ul>
+                        <p style="margin: 6px 0 14px 0; font-size: 0.86rem; color: #334155;">
+                            📍 <strong>Terminal Origin Address:</strong> ${selectedRoute.terminal_address}
+                        </p>
+                        <button type="button" class="btn-p2p btn-p2p-teal" onclick="selectScheduleAndLoadSeats('${timeStr.replace(/'/g, "\\'")}')">
+                            PROCEED TO SEAT SELECTION (${timeStr}) →
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+                tbody.appendChild(detailTr);
+            });
+
+            showStep(2);
+        }
+
+        function toggleScheduleDetails(idx) {
+            document.querySelectorAll('[id^="schedDetailRow_"]').forEach((row, i) => {
+                row.hidden = (i !== idx) ? true : !row.hidden;
+            });
+        }
+
+        async function selectScheduleAndLoadSeats(timeStr) {
+            selectedTime = timeStr;
+            document.getElementById('hiddenDepartureTime').value = timeStr;
+            const depDate = document.getElementById('p2pDepartureDate').value;
+
+            document.getElementById('targetSeatCountLabel').textContent = String(requestedSeatCount);
+            document.getElementById('seatStepRoute').textContent = selectedRoute.origin + ' → ' + selectedRoute.destination;
+            document.getElementById('seatStepSchedule').textContent = depDate + ' · ' + timeStr;
+            document.getElementById('seatStepNeeded').textContent = requestedSeatCount + ' seat(s)';
+
+            chosenSeats = [];
+            occupiedSeats = [];
+            try {
+                const url = `/api/p2p/occupied-seats?route_id=${encodeURIComponent(selectedRoute.id)}&date=${encodeURIComponent(depDate)}&time=${encodeURIComponent(timeStr)}`;
+                const resp = await fetch(url);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    occupiedSeats = data.occupied_seats || [];
+                }
+            } catch (e) {
+                occupiedSeats = [];
+            }
+
+            render14SeatDiagram();
+            updateSeatSelectionSummary();
+            showStep(3);
+        }
+
+        function render14SeatDiagram() {
+            const grid = document.getElementById('vanSeatGrid');
+            grid.innerHTML = '';
+
+            // 14-Seat Van Layout matching booktouristvan.com:
+            // Row 1: Driver | Aisle | N/A | Seat 1
+            // Row 2: Seat 2 | Seat 3 | Aisle | Seat 4
+            // Row 3: Seat 5 | Seat 6 | Aisle | Seat 7
+            // Row 4: Seat 8 | Seat 9 | Aisle | Seat 10
+            // Row 5: Seat 11 | Seat 12 | Seat 13 | Seat 14
+            const layout = [
+                { type: 'driver', label: 'D', sub: 'Driver' },
+                { type: 'aisle' },
+                { type: 'na', label: 'N/A', sub: 'Crew' },
+                { type: 'seat', num: 1 },
+
+                { type: 'seat', num: 2 },
+                { type: 'seat', num: 3 },
+                { type: 'aisle' },
+                { type: 'seat', num: 4 },
+
+                { type: 'seat', num: 5 },
+                { type: 'seat', num: 6 },
+                { type: 'aisle' },
+                { type: 'seat', num: 7 },
+
+                { type: 'seat', num: 8 },
+                { type: 'seat', num: 9 },
+                { type: 'aisle' },
+                { type: 'seat', num: 10 },
+
+                { type: 'seat', num: 11 },
+                { type: 'seat', num: 12 },
+                { type: 'seat', num: 13 },
+                { type: 'seat', num: 14 },
+            ];
+
+            layout.forEach(cell => {
+                const div = document.createElement('div');
+                if (cell.type === 'aisle') {
+                    div.className = 'seat-cell aisle';
+                } else if (cell.type === 'driver' || cell.type === 'na') {
+                    div.className = 'seat-cell disabled';
+                    div.innerHTML = `<span>${cell.label}</span><small>${cell.sub}</small>`;
+                } else {
+                    const isTaken = occupiedSeats.includes(cell.num);
+                    const isChosen = chosenSeats.includes(cell.num);
+                    div.className = 'seat-cell' + (isTaken ? ' occupied' : (isChosen ? ' selected' : ''));
+                    div.innerHTML = `<span>${cell.num}</span><small>${isTaken ? 'Taken' : (isChosen ? 'Selected' : 'Seat')}</small>`;
+                    if (!isTaken) {
+                        div.addEventListener('click', () => toggleSeatChoice(cell.num));
+                    }
+                }
+                grid.appendChild(div);
+            });
+        }
+
+        function toggleSeatChoice(seatNum) {
+            const idx = chosenSeats.indexOf(seatNum);
+            if (idx !== -1) {
+                chosenSeats.splice(idx, 1);
+            } else {
+                if (chosenSeats.length >= requestedSeatCount) {
+                    if (requestedSeatCount === 1) {
+                        chosenSeats = [seatNum];
+                    } else {
+                        alert(`You requested ${requestedSeatCount} seat(s). Unselect a seat first or increase your Seat Count.`);
+                        return;
+                    }
+                } else {
+                    chosenSeats.push(seatNum);
+                }
+            }
+            chosenSeats.sort((a, b) => a - b);
+            render14SeatDiagram();
+            updateSeatSelectionSummary();
+        }
+
+        function updateSeatSelectionSummary() {
+            const chosenEl = document.getElementById('seatStepChosen');
+            const btn = document.getElementById('btnProceedToStep4');
+            document.getElementById('hiddenSelectedSeats').value = chosenSeats.join(', ');
+            if (chosenSeats.length === 0) {
+                chosenEl.textContent = 'None yet';
+            } else {
+                chosenEl.textContent = 'Seat(s) #' + chosenSeats.join(', #') + ` (${chosenSeats.length}/${requestedSeatCount})`;
+            }
+            btn.disabled = (chosenSeats.length !== requestedSeatCount);
+        }
+
+        function goToStep4() {
+            if (chosenSeats.length !== requestedSeatCount) {
+                alert(`Please select ${requestedSeatCount} seat(s) on the van diagram.`);
+                return;
+            }
+            const depDate = document.getElementById('p2pDepartureDate').value;
+            const dropVal = document.getElementById('p2pDropoff').value || selectedRoute.destination;
+            document.getElementById('step4Route').textContent = selectedRoute.origin + ' → ' + selectedRoute.destination;
+            document.getElementById('step4DateTime').textContent = depDate + ' · ' + selectedTime;
+            document.getElementById('step4Seats').textContent = 'Seat(s) #' + chosenSeats.join(', #');
+
+            const container = document.getElementById('passengersContainer');
+            container.innerHTML = '';
+            chosenSeats.forEach((seatNum, idx) => {
+                const card = document.createElement('div');
+                card.className = 'passenger-card';
+                card.setAttribute('data-seat', String(seatNum));
+                card.innerHTML = `
+                    <div class="passenger-card-head">
+                        <strong>Passenger #${idx + 1}</strong>
+                        <span class="seat-pill-badge">💺 Seat #${seatNum}</span>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label>First Name *</label>
+                            <input type="text" class="pax-first" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Last Name *</label>
+                            <input type="text" class="pax-last" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Age *</label>
+                            <input type="number" class="pax-age" min="1" max="120" value="25" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Gender *</label>
+                            <select class="pax-gender">
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label>Drop-Off Point</label>
+                            <input type="text" class="pax-dropoff" value="${dropVal.replace(/"/g, '&quot;')}" readonly>
+                        </div>
+                        <div class="field-group">
+                            <label>Passenger Type (Discount) *</label>
+                            <select class="pax-type" onchange="onPassengerTypeChange(this)">
+                                <option value="Regular">Regular Fare</option>
+                                <option value="Senior Citizen">Senior Citizen (20% Discount)</option>
+                                <option value="PWD">Person with Disability / PWD (20% Discount)</option>
+                            </select>
+                        </div>
+                        <div class="field-group pax-id-group" hidden>
+                            <label>Senior Citizen / PWD ID Number *</label>
+                            <input type="text" class="pax-id-num" placeholder="Enter valid Senior/PWD ID No.">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            syncFirstPassengerIfChecked();
+            recalculateStep4Totals();
+            showStep(4);
+        }
+
+        function onPassengerTypeChange(selectEl) {
+            const card = selectEl.closest('.passenger-card');
+            const idGroup = card.querySelector('.pax-id-group');
+            const idInput = card.querySelector('.pax-id-num');
+            const isDisc = (selectEl.value === 'Senior Citizen' || selectEl.value === 'PWD');
+            idGroup.hidden = !isDisc;
+            idInput.required = isDisc;
+            recalculateStep4Totals();
+        }
+
+        function syncFirstPassengerIfChecked() {
+            const chk = document.getElementById('reserverIsPassengerCheck');
+            const firstCard = document.querySelector('#passengersContainer .passenger-card');
+            if (!chk || !firstCard) return;
+            if (chk.checked) {
+                firstCard.querySelector('.pax-first').value = document.getElementById('resFirstName').value;
+                firstCard.querySelector('.pax-last').value = document.getElementById('resLastName').value;
+            }
+        }
+
+        function recalculateStep4Totals() {
+            if (!selectedRoute) return;
+            const isRT = document.getElementById('p2pRoundTripCheck').checked;
+            const mult = isRT ? 2 : 1;
+            let fareSub = 0;
+            let srvSub = 0;
+
+            document.querySelectorAll('#passengersContainer .passenger-card').forEach(card => {
+                const pType = card.querySelector('.pax-type').value;
+                const isDisc = (pType === 'Senior Citizen' || pType === 'PWD');
+                const f = Math.round(selectedRoute.fare_per_seat * (isDisc ? 0.80 : 1.0) * 100) / 100 * mult;
+                const s = Math.round(selectedRoute.service_charge * (isDisc ? 0.8333 : 1.0) * 100) / 100 * mult;
+                fareSub += f;
+                srvSub += s;
+            });
+
+            document.getElementById('step4FareSub').textContent = '₱' + fareSub.toFixed(2);
+            document.getElementById('step4ServiceSub').textContent = '₱' + srvSub.toFixed(2);
+            document.getElementById('step4GrandTotal').textContent = '₱' + (fareSub + srvSub).toFixed(2);
+        }
+
+        function preparePassengersSubmission() {
+            const paxList = [];
+            for (const card of document.querySelectorAll('#passengersContainer .passenger-card')) {
+                const seat = parseInt(card.getAttribute('data-seat') || '1', 10);
+                const first = card.querySelector('.pax-first').value.trim();
+                const last = card.querySelector('.pax-last').value.trim();
+                const age = card.querySelector('.pax-age').value.trim();
+                const gender = card.querySelector('.pax-gender').value;
+                const dropoff = card.querySelector('.pax-dropoff').value.trim();
+                const pType = card.querySelector('.pax-type').value;
+                const idNum = card.querySelector('.pax-id-num').value.trim();
+
+                if (!first || !last) {
+                    alert(`Please enter First and Last Name for Seat #${seat}.`);
+                    return false;
+                }
+                if ((pType === 'Senior Citizen' || pType === 'PWD') && !idNum) {
+                    alert(`Please enter the Senior Citizen / PWD ID Number for Seat #${seat}.`);
+                    return false;
+                }
+                paxList.push({
+                    seat: seat,
+                    first_name: first,
+                    last_name: last,
+                    age: age,
+                    gender: gender,
+                    dropoff: dropoff,
+                    passenger_type: pType,
+                    id_number: idNum
+                });
+            }
+            document.getElementById('hiddenPassengersJson').value = JSON.stringify(paxList);
+            return true;
+        }
+
+        function toggleOfflineMsgPanel(openState) {
+            const launcher = document.getElementById('offlineMsgLauncher');
+            const panel = document.getElementById('offlineMsgPanel');
+            if (!launcher || !panel) return;
+            panel.hidden = !openState;
+            launcher.hidden = !!openState;
+        }
+
+        async function submitOfflineMessage(e) {
+            e.preventDefault();
+            const nameEl = document.getElementById('offlineNameInput');
+            const emailEl = document.getElementById('offlineEmailInput');
+            const phoneEl = document.getElementById('offlinePhoneInput');
+            const bodyEl = document.getElementById('offlineBodyInput');
+            const btn = document.getElementById('offlineSendBtn');
+            const notice = document.getElementById('offlineMsgNotice');
+
+            notice.hidden = true;
+            btn.disabled = true;
+            btn.textContent = 'SENDING...';
+
+            try {
+                const resp = await fetch('/api/p2p/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: nameEl.value.trim(),
+                        email: emailEl.value.trim(),
+                        phone: phoneEl.value.trim(),
+                        message: bodyEl.value.trim()
+                    })
+                });
+                const data = await resp.json();
+                if (resp.ok && data.ok) {
+                    notice.className = 'offline-status-notice ok';
+                    notice.textContent = data.message || 'Thank you! Your message has been sent.';
+                    notice.hidden = false;
+                    nameEl.value = '';
+                    emailEl.value = '';
+                    phoneEl.value = '';
+                    bodyEl.value = '';
+                } else {
+                    notice.className = 'offline-status-notice err';
+                    notice.textContent = data.error || 'Could not send message. Please try again.';
+                    notice.hidden = false;
+                }
+            } catch (err) {
+                notice.className = 'offline-status-notice err';
+                notice.textContent = 'Network error. Please try again.';
+                notice.hidden = false;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'SEND';
+            }
+            return false;
+        }
+
+    </script>
+
+    <script>
+        (function removeInjectedExtensionWidgets() {
+            const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
+            const ALLOWED_IDS = new Set([
+                'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel', 'messengerChatLauncher',
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+            ]);
+
+            function isExtensionWidget(el) {
+                if (!el || el.nodeType !== 1) return false;
+                if (ALLOWED_IDS.has(el.id)) return false;
+                if (el.classList && (
+                    el.classList.contains('p2p-navbar') ||
+                    el.classList.contains('p2p-carousel-viewport') ||
+                    el.classList.contains('p2p-container') ||
+                    el.classList.contains('offline-msg-launcher') ||
+                    el.classList.contains('messenger-chat-launcher') ||
+                    el.classList.contains('offline-msg-panel') ||
+                    el.classList.contains('visayas-modal-backdrop') ||
+                    el.classList.contains('site-header') ||
+                    el.classList.contains('topbar') ||
+                    el.classList.contains('page-main') ||
+                    el.classList.contains('dashboard-main')
+                )) return false;
+
+                // Any element with a shadowRoot, or chrome-extension:// / moz-extension://, or fixed bottom-right circle not belonging to our site
+                if (el.shadowRoot) return true;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag.includes('-')) return true; // Custom web component injected by extension
+                const htmlStr = (el.outerHTML || '').toLowerCase();
+                if (htmlStr.includes('acrobat') || htmlStr.includes('adobe') || htmlStr.includes('chrome-extension://') || htmlStr.includes('extension://')) {
+                    return true;
+                }
+                const cs = window.getComputedStyle(el);
+                if ((cs.position === 'fixed' || cs.position === 'sticky') && !ALLOWED_IDS.has(el.id)) {
+                    return true;
+                }
+                if (el.parentElement === document.documentElement && tag !== 'HEAD' && tag !== 'BODY') {
+                    return true;
+                }
+                return false;
+            }
+
+            function sweep() {
+                if (document.documentElement) {
+                    Array.from(document.documentElement.children).forEach(child => {
+                        if (child.tagName !== 'HEAD' && child.tagName !== 'BODY') {
+                            child.remove();
+                        }
+                    });
+                }
+                if (document.body) {
+                    Array.from(document.body.children).forEach(child => {
+                        if (isExtensionWidget(child)) {
+                            child.style.setProperty('display', 'none', 'important');
+                            child.remove();
+                        }
+                    });
+                }
+            }
+
+            sweep();
+            const obs = new MutationObserver(() => sweep());
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+            setInterval(sweep, 400);
+        })();
+    </script>
+
+</body>
+</html>

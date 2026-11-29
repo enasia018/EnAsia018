@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point-to-Point Seat Booking Admin - EnAsia Transport</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #eae5e3;
+            --card: #faf8f7;
+            --card-alt: #f3ecea;
+            --border: #dfd3cf;
+            --gold: #c9a227;
+            --gold-bright: #e6c65a;
+            --gold-soft: #f5ebd6;
+            --crimson-dark: #32080b;
+            --crimson: #420c10;
+            --crimson-mid: #581318;
+            --crimson-soft: #68181f;
+            --ink: #231717;
+            --muted: #6e5757;
+            --green: #16794c;
+            --green-bg: #e6f6ee;
+            --amber: #b45309;
+            --amber-bg: #fef3c7;
+            --danger: #9b1c1c;
+            --danger-bg: #fef2f2;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+        .topbar {
+            background: linear-gradient(135deg, #32080b 0%, #420c10 52%, #68181f 100%);
+            border-bottom: 2px solid var(--gold);
+            color: #ffffff;
+            padding: 16px 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            box-shadow: 0 4px 18px rgba(45, 8, 11, 0.22);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .brand-logo {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(212, 175, 55, 0.65);
+            background: #32080b;
+        }
+        .brand-eyebrow {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--gold-bright);
+            margin: 0 0 2px 0;
+        }
+        .brand-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            margin: 0;
+            color: #fffdf9;
+        }
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .user-pill {
+            background: rgba(255, 255, 255, 0.11);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: #fffdf9;
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 0.83rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .user-role-tag {
+            background: #d4af37;
+            color: #2d070a;
+            font-size: 0.71rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+        .top-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.83rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s, transform 0.15s;
+        }
+        .top-btn:hover {
+            background: rgba(212, 175, 55, 0.25);
+            transform: translateY(-1px);
+        }
+        .top-btn-accent {
+            background: linear-gradient(135deg, #ff6b00 0%, #f97316 100%);
+            border-color: #fdba74;
+        }
+        .top-btn-logout {
+            background: rgba(239, 68, 68, 0.22);
+            border-color: rgba(248, 113, 113, 0.45);
+            color: #fecaca;
+        }
+        .page-main {
+            max-width: 1540px;
+            margin: 0 auto;
+            padding: 26px 34px 64px;
+        }
+        .admin-notice {
+            padding: 13px 18px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .admin-notice-success { background: var(--green-bg); border: 1px solid #a7f3d0; color: #065f46; }
+        .admin-notice-error { background: var(--danger-bg); border: 1px solid #fecaca; color: #991b1b; }
+        .admin-notice-info { background: var(--gold-soft); border: 1px solid var(--gold); color: var(--crimson); }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-top: 3px solid var(--gold);
+            border-radius: 12px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(66, 12, 16, 0.05);
+        }
+        .kpi-label {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+            margin: 0 0 4px 0;
+        }
+        .kpi-value {
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: var(--crimson);
+            margin: 0;
+        }
+        .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+        .kpi-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: var(--gold-soft);
+            border: 1px solid rgba(201, 162, 39, 0.45);
+            display: grid;
+            place-items: center;
+            font-size: 1.2rem;
+        }
+
+        .card-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-top: 3px solid var(--gold);
+            border-radius: 14px;
+            padding: 22px 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 16px rgba(66, 12, 16, 0.06);
+        }
+        .card-panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+        .card-panel-head h3 {
+            margin: 0;
+            color: var(--crimson);
+            font-size: 1.12rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .count-pill {
+            background: var(--gold-soft);
+            color: var(--crimson);
+            border: 1px solid rgba(201, 162, 39, 0.45);
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 11px;
+            border: 1px solid #d4c3be;
+            border-radius: 7px;
+            background: #fffdfb;
+            color: var(--ink);
+            font: 13.5px "Segoe UI", Arial, sans-serif;
+            outline: none;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--crimson-soft);
+            box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.25);
+        }
+        .field-label {
+            display: block;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #3d2425;
+            margin-bottom: 4px;
+        }
+        .btn {
+            padding: 9px 15px;
+            border-radius: 7px;
+            font-weight: 700;
+            font-size: 0.83rem;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.14s, filter 0.14s;
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-sm { padding: 6px 11px; font-size: 0.78rem; }
+        .btn-primary {
+            background: linear-gradient(135deg, #420c10 0%, #68181f 100%);
+            color: #fffdf9;
+            border: 1px solid rgba(212, 175, 55, 0.55);
+        }
+        .btn-approve {
+            background: var(--green);
+            color: #ffffff;
+        }
+        .btn-secondary {
+            background: #f6f0ec;
+            color: var(--crimson);
+            border: 1px solid #d1bfae;
+        }
+        .btn-delete {
+            background: #fdf2f2;
+            color: #9b1c1c;
+            border: 1px solid #f8b4b4;
+        }
+        .doc-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: var(--gold-soft);
+            color: var(--crimson);
+            border: 1px solid rgba(201, 162, 39, 0.5);
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .admin-table-wrap { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th {
+            background: var(--card-alt);
+            color: var(--crimson-mid);
+            font-size: 0.73rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 12px 15px;
+            border-bottom: 2px solid #d8c39e;
+            white-space: nowrap;
+        }
+        td {
+            padding: 13px 15px;
+            border-bottom: 1px solid #ede4e0;
+            font-size: 0.86rem;
+            vertical-align: top;
+        }
+        tbody tr:hover { background: #f6ece8; }
+        .id-badge {
+            display: inline-block;
+            background: var(--gold-soft);
+            border: 1px solid rgba(201, 162, 39, 0.5);
+            color: var(--crimson);
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .status-approved { background: var(--green-bg); color: var(--green); }
+        .status-pending { background: var(--amber-bg); color: var(--amber); }
+        .status-info { background: var(--gold-soft); color: var(--crimson); }
+        .applicant-name { font-weight: 800; color: var(--crimson-dark); font-size: 0.92rem; display: block; }
+        .meta-line { color: var(--muted); font-size: 0.8rem; display: block; margin-top: 2px; }
+        .action-stack { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+        /* Mini 14-seat manifest map */
+        .manifest-seat-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .manifest-seat-box {
+            width: 58px;
+            height: 48px;
+            border-radius: 8px;
+            border: 2px solid #cbd5e1;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.84rem;
+        }
+        .manifest-seat-box small { font-size: 0.62rem; font-weight: 700; color: #64748b; }
+        .manifest-seat-box.taken {
+            background: #fee2e2;
+            border-color: #f87171;
+            color: #991b1b;
+        }
+        .manifest-seat-box.taken small { color: #b91c1c; }
+    </style>
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="brand">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="EnAsia Logo" class="brand-logo">
+            <div>
+                <p class="brand-eyebrow">EnAsia Point-to-Point Seat Booking Operations</p>
+                <h1 class="brand-title">💺 Point-to-Point Seat Booking Admin Dashboard</h1>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <div class="user-pill">
+                <span>👤 <strong>{{ current_username or 'admin' }}</strong></span>
+                <span class="user-role-tag">{{ current_role or 'Admin' }}</span>
+            </div>
+            <a href="{{ url_for('point_to_point_page') }}" target="_blank" class="top-btn top-btn-accent">🌐 Public Seat Booking Portal ↗</a>
+            <button type="button" class="top-btn" onclick="const el=document.getElementById('changeMyPwPanel'); el.style.display=el.style.display==='none'?'block':'none';">
+                🔑 Change My Password
+            </button>
+            {% if (current_role or 'Admin') != 'P2P Admin' %}
+            <a href="{{ url_for('admin_dashboard') }}" class="top-btn">← Back to Main Admin Dashboard</a>
+            {% endif %}
+            <a href="{{ url_for('admin_logout') }}" class="top-btn top-btn-logout">Logout</a>
+        </div>
+    </header>
+
+    <main class="page-main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="admin-notice admin-notice-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Change Own Password Drawer -->
+        <div id="changeMyPwPanel" class="card-panel" style="display: none;">
+            <div class="card-panel-head">
+                <h3>🔑 Change My Login Password ({{ current_username or 'admin' }})</h3>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('changeMyPwPanel').style.display='none'">✕ Close</button>
+            </div>
+            <form action="{{ url_for('admin_change_my_password') }}" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; align-items: end;">
+                <div>
+                    <label class="field-label">Current Password</label>
+                    <input type="password" name="current_password" placeholder="Current Password" required>
+                </div>
+                <div>
+                    <label class="field-label">New Password (min. 6 chars)</label>
+                    <input type="password" name="new_password" placeholder="New Password" minlength="6" required>
+                </div>
+                <div>
+                    <label class="field-label">Confirm New Password</label>
+                    <input type="password" name="confirm_password" placeholder="Confirm New Password" minlength="6" required>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-approve" style="width: 100%;">Update My Password</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">Total Seat Bookings</p>
+                    <p class="kpi-value">{{ p2p_bookings | length }}</p>
+                    <div class="kpi-sub">All P2P reservations</div>
+                </div>
+                <div class="kpi-badge">💺</div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">Approved Bookings</p>
+                    <p class="kpi-value">{{ approved_count }}</p>
+                    <div class="kpi-sub">Confirmed van seats</div>
+                </div>
+                <div class="kpi-badge">✅</div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">Pending / For Review</p>
+                    <p class="kpi-value">{{ pending_count }}</p>
+                    <div class="kpi-sub">Awaiting approval</div>
+                </div>
+                <div class="kpi-badge">⏳</div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">Configured Routes</p>
+                    <p class="kpi-value">{{ p2p_routes | length }}</p>
+                    <div class="kpi-sub">Origins &amp; destinations</div>
+                </div>
+                <div class="kpi-badge">🚏</div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <p class="kpi-label">Total Seat Fares</p>
+                    <p class="kpi-value">₱{{ "{:,.2f}".format(total_revenue or 0) }}</p>
+                    <div class="kpi-sub">Active seat bookings</div>
+                </div>
+                <div class="kpi-badge">💳</div>
+            </div>
+        </div>
+
+        <!-- Two-Column Operations Row: Add New P2P Route + Live 14-Seat Manifest Checker -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 20px; margin-bottom: 24px;">
+            <!-- Add New Point-to-Point Route -->
+            <section class="card-panel" style="margin-bottom: 0;">
+                <div class="card-panel-head">
+                    <h3>➕ Add Point-to-Point Seat Route (Origin, Destination &amp; Drop-Offs)</h3>
+                </div>
+                <form action="{{ url_for('admin_add_p2p_route') }}" method="POST" style="display: grid; gap: 12px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div>
+                            <label class="field-label">Origin Terminal *</label>
+                            <input type="text" name="origin" placeholder="e.g. Manila (Eton Centris, QC)" required>
+                        </div>
+                        <div>
+                            <label class="field-label">Destination *</label>
+                            <input type="text" name="destination" placeholder="e.g. Baguio City" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="field-label">Drop-Off Points (Comma-Separated Dropdown Options) *</label>
+                        <input type="text" name="dropoff_points" placeholder="e.g. SM City Baguio, Burnham Park, Session Road" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1.5fr 0.8fr 0.8fr; gap: 12px;">
+                        <div>
+                            <label class="field-label">Departure Schedule Times (Comma-Separated) *</label>
+                            <input type="text" name="departure_times" value="06:00 AM, 01:00 PM, 07:00 PM" required>
+                        </div>
+                        <div>
+                            <label class="field-label">Price per Seat (₱) *</label>
+                            <input type="number" step="0.01" name="fare_per_seat" placeholder="650" required>
+                        </div>
+                        <div>
+                            <label class="field-label">Service Charge (₱)</label>
+                            <input type="number" step="0.01" name="service_charge" value="50">
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div>
+                            <label class="field-label">Van / Transport Label</label>
+                            <input type="text" name="van_label" value="EnAsia Tourist Van (14-Seater)">
+                        </div>
+                        <div>
+                            <label class="field-label">Terminal Pick-up Address</label>
+                            <input type="text" name="terminal_address" placeholder="e.g. Eton Centris Station Terminal, Quezon City">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 4px;">+ Add Point-to-Point Route</button>
+                </form>
+            </section>
+
+            <!-- Live 14-Seat Van Availability & Manifest Checker -->
+            <section class="card-panel" style="margin-bottom: 0;">
+                <div class="card-panel-head">
+                    <h3>🚐 Check 14-Seat Van Availability by Route &amp; Date</h3>
+                </div>
+                <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+                    <div>
+                        <label class="field-label">Select Route</label>
+                        <select id="manifestRouteSelect" onchange="populateManifestTimes()"></select>
+                    </div>
+                    <div>
+                        <label class="field-label">Departure Date</label>
+                        <input type="date" id="manifestDateInput" onchange="loadManifestSeats()">
+                    </div>
+                    <div>
+                        <label class="field-label">Departure Time</label>
+                        <select id="manifestTimeSelect" onchange="loadManifestSeats()"></select>
+                    </div>
+                </div>
+                <div style="background: var(--card-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <strong id="manifestSummaryText" style="color:var(--crimson); font-size:0.9rem;">Select a route, date, and time to inspect seats #1–#14</strong>
+                        <span id="manifestRemainingBadge" class="count-pill">14 / 14 Available</span>
+                    </div>
+                    <div class="manifest-seat-strip" id="manifestSeatStrip"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Section 1: Point-to-Point Seat Bookings Management -->
+        <section class="card-panel">
+            <div class="card-panel-head">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h3>💺 Point-to-Point Van Seat Bookings</h3>
+                    <span class="count-pill">{{ p2p_bookings | length }} bookings</span>
+                </div>
+                <div style="min-width: 280px;">
+                    <input type="search" id="p2pSearchInput" placeholder="🔍 Filter by ref, name, origin, destination, seat #..." oninput="filterP2PTables()">
+                </div>
+            </div>
+            <div class="admin-table-wrap">
+                <table id="p2pBookingsTable">
+                    <thead>
+                        <tr>
+                            <th>Booking Ref</th>
+                            <th>Reserver Details</th>
+                            <th>Origin → Destination &amp; Drop-Off</th>
+                            <th>Departure &amp; Seat Numbers</th>
+                            <th>Passengers &amp; Discounts</th>
+                            <th>Total Fare</th>
+                            <th>GCash Receipt</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b, pax_list in p2p_bookings_parsed %}
+                        <tr class="p2p-searchable-row">
+                            <td>
+                                <span class="id-badge">{{ b.booking_ref }}</span>
+                                {% if b.created_at %}
+                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="applicant-name">{{ b.reserver_name }}</span>
+                                <span class="meta-line">📞 {{ b.reserver_contact }}</span>
+                                {% if b.reserver_email %}<span class="meta-line">✉️ {{ b.reserver_email }}</span>{% endif %}
+                                {% if b.reserver_address %}<span class="meta-line">📍 {{ b.reserver_address }}</span>{% endif %}
+                                {% if b.booking_notes %}<span class="meta-line" style="color:#9a730c;">📝 {{ b.booking_notes }}</span>{% endif %}
+                            </td>
+                            <td>
+                                <strong>{{ b.origin }} → {{ b.destination }}</strong>
+                                <span class="meta-line">📍 Drop-Off: <strong>{{ b.dropoff_point or b.destination }}</strong></span>
+                                <span class="meta-line">🚐 {{ b.van_label or 'EnAsia Tourist Van' }}</span>
+                            </td>
+                            <td>
+                                <strong>🗓️ {{ b.departure_date }} · ⏰ {{ b.departure_time }}</strong>
+                                {% if b.is_round_trip and b.return_date %}
+                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date }})</span>
+                                {% endif %}
+                                <span class="meta-line" style="margin-top:4px;">
+                                    <span class="status-badge status-info">💺 Seat(s): #{{ b.selected_seats }} ({{ b.seat_count }})</span>
+                                </span>
+                            </td>
+                            <td>
+                                {% if pax_list %}
+                                    {% for p in pax_list %}
+                                        <div style="font-size:0.79rem; margin-bottom:4px;">
+                                            <strong>Seat #{{ p.seat }}:</strong> {{ p.first_name }} {{ p.last_name }}
+                                            ({{ p.age }}y, {{ p.gender }}) —
+                                            <strong>{{ p.passenger_type }}</strong>
+                                            {% if p.id_number %}<span style="color:#b45309;">[ID: {{ p.id_number }}]</span>{% endif %}
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="meta-line">{{ b.seat_count }} passenger(s)</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong style="font-size:0.98rem; color:#420c10;">₱{{ "{:,.2f}".format(b.total_amount or 0) }}</strong>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if b.receipt %}
+                                        <a href="{{ url_for('view_p2p_receipt', booking_id=b.id) }}" target="_blank" class="doc-link">🧾 View Receipt</a>
+                                    {% else %}
+                                        <span class="meta-line">No Receipt</span>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_upload_receipt', record_type='p2p', record_id=b.id) }}" method="POST" enctype="multipart/form-data" style="display:inline;">
+                                        <label class="doc-link" style="cursor:pointer;" title="Upload or replace receipt screenshot in NeonDB">
+                                            📤 {{ 'Replace' if b.receipt else 'Attach' }}
+                                            <input type="file" name="receipt" accept="image/*,.pdf" style="display:none;" onchange="if(this.files.length) this.form.submit();">
+                                        </label>
+                                    </form>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-badge {{ 'status-approved' if b.status == 'Approved' else ('status-info' if 'Receipt' in b.status else 'status-pending') }}">
+                                    {{ b.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if b.status != 'Approved' %}
+                                    <form action="{{ url_for('admin_update_p2p_booking_status', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Approved">
+                                        <button type="submit" class="btn btn-approve btn-sm">✓ Approve</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if b.status != 'Cancelled' %}
+                                    <form action="{{ url_for('admin_update_p2p_booking_status', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Cancelled">
+                                        <button type="submit" class="btn btn-secondary btn-sm">Cancel</button>
+                                    </form>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_delete_p2p_booking', booking_id=b.id) }}" method="POST" style="display:inline;">
+                                        <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Permanently delete seat booking {{ b.booking_ref }}?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" style="text-align:center; padding:32px; color:var(--muted);">No Point-to-Point seat bookings submitted yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Section 2: Point-to-Point Seat Routes (Origin, Destination & Drop-Off Dropdowns) -->
+        <section class="card-panel" id="p2pRoutesSection">
+            <div class="card-panel-head">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h3>🚏 Point-to-Point Routes — Origin, Destination &amp; Drop-Off Dropdowns</h3>
+                    <span class="count-pill">{{ p2p_routes | length }} routes</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="const box=document.getElementById('inlineAddRouteBoxP2P'); box.style.display=box.style.display==='none'?'block':'none';">
+                    ➕ Add New Route
+                </button>
+            </div>
+
+            <!-- Inline Add Route Form right inside Point-to-Point Routes Section -->
+            <div id="inlineAddRouteBoxP2P" style="display: block; padding: 18px 20px; margin-bottom: 18px; background: #f7f0e4; border: 1px solid #c9a227; border-radius: 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <strong style="color:#420c10; font-size:0.95rem;">➕ Add New Point-to-Point Route (Origin, Destination &amp; Drop-Off Dropdown)</strong>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('inlineAddRouteBoxP2P').style.display='none'">Hide Form</button>
+                </div>
+                <form action="{{ url_for('admin_add_p2p_route') }}" method="POST" style="display:grid; gap:10px;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Origin Terminal *
+                            <input type="text" name="origin" placeholder="e.g. Manila (Eton Centris, QC)" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Destination *
+                            <input type="text" name="destination" placeholder="e.g. Baguio City" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Price per Seat (₱) *
+                            <input type="number" step="0.01" name="fare_per_seat" placeholder="e.g. 650" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Service Charge (₱)
+                            <input type="number" step="0.01" name="service_charge" value="50">
+                        </label>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Drop-Off Points (Comma-Separated Dropdown Options) *
+                            <input type="text" name="dropoff_points" placeholder="e.g. SM City Baguio, Burnham Park, Session Road" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Departure Schedule Times (Comma-Separated) *
+                            <input type="text" name="departure_times" value="06:00 AM, 01:00 PM, 07:00 PM" required>
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Van / Transport Label
+                            <input type="text" name="van_label" value="EnAsia Tourist Van (14-Seater)">
+                        </label>
+                        <label style="font-size:0.75rem; font-weight:700; color:#3d2425;">
+                            Terminal Pick-up Address
+                            <input type="text" name="terminal_address" placeholder="e.g. Eton Centris Station Terminal, Quezon City">
+                        </label>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-primary">+ Save New Point-to-Point Route</button>
+                    </div>
+                </form>
+            </div>
+            <div class="admin-table-wrap">
+                <table id="p2pRoutesTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 65px;">ID</th>
+                            <th>Origin, Destination, Drop-Off Points (Comma-Separated), Schedules &amp; Seat Fare (₱)</th>
+                            <th style="width: 100px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rt in p2p_routes %}
+                        <tr class="p2p-searchable-row">
+                            <td><span class="id-badge">#{{ rt.id }}</span></td>
+                            <td>
+                                <form action="{{ url_for('admin_edit_p2p_route', route_id=rt.id) }}" method="POST" style="display:grid; gap:8px;">
+                                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Origin Terminal
+                                            <input type="text" name="origin" value="{{ rt.origin }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Destination
+                                            <input type="text" name="destination" value="{{ rt.destination }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Seat Fare (₱)
+                                            <input type="number" step="0.01" name="fare_per_seat" value="{{ rt.fare_per_seat }}" required>
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Service Fee (₱)
+                                            <input type="number" step="0.01" name="service_charge" value="{{ rt.service_charge }}">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Status
+                                            <select name="status">
+                                                <option value="Active" {{ 'selected' if rt.status == 'Active' else '' }}>Active</option>
+                                                <option value="Inactive" {{ 'selected' if rt.status != 'Active' else '' }}>Inactive</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Drop-Off Points (Comma-Separated Dropdown Options)
+                                            <input type="text" name="dropoff_points" value="{{ rt.dropoff_points or '' }}" placeholder="e.g. SM City Baguio, Burnham Park">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Departure Times (Comma-Separated)
+                                            <input type="text" name="departure_times" value="{{ rt.departure_times or '' }}" placeholder="05:30 AM, 02:00 PM, 09:00 PM">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Van Label
+                                            <input type="text" name="van_label" value="{{ rt.van_label or '' }}">
+                                        </label>
+                                        <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
+                                            Terminal Pick-up Address
+                                            <input type="text" name="terminal_address" value="{{ rt.terminal_address or '' }}">
+                                        </label>
+                                    </div>
+                                    <div>
+                                        <button type="submit" class="btn btn-primary btn-sm">💾 Save Route Changes</button>
+                                    </div>
+                                </form>
+                            </td>
+                            <td style="vertical-align: middle;">
+                                <form action="{{ url_for('admin_delete_p2p_route', route_id=rt.id) }}" method="POST">
+                                    <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Delete Point-to-Point route {{ rt.origin | e }} → {{ rt.destination | e }}?');">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="3" style="text-align:center; padding:32px; color:var(--muted);">No Point-to-Point seat routes configured yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Customer Offline Messages Section -->
+        <section class="card-panel" id="p2pMessagesSection">
+            <div class="card-panel-head">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h3>✉️ Customer Offline Messages (Point-to-Point Window)</h3>
+                    <span class="count-pill">{{ (p2p_messages | default([])) | length }} messages</span>
+                </div>
+            </div>
+            <div class="admin-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">ID</th>
+                            <th style="width: 240px;">Sender Name, Email &amp; Cellphone</th>
+                            <th>Message Content</th>
+                            <th style="width: 150px;">Date Sent</th>
+                            <th style="width: 110px;">Status</th>
+                            <th style="width: 180px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for msg in (p2p_messages | default([])) %}
+                        <tr class="p2p-searchable-row searchable-row">
+                            <td><span class="id-badge">#{{ msg.id }}</span></td>
+                            <td>
+                                <span class="applicant-name">{{ msg.sender_name }}</span>
+                                <span class="meta-line" style="color:#231717; font-weight:700;">📞 {{ msg.sender_phone or 'No number provided' }}</span>
+                                <a href="mailto:{{ msg.sender_email }}" class="meta-line" style="color:#420c10; font-weight:700;">✉️ {{ msg.sender_email }}</a>
+                            </td>
+                            <td style="white-space: pre-wrap; line-height: 1.5;">{{ msg.message }}</td>
+                            <td><span class="meta-line">{{ msg.created_at or 'Just now' }}</span></td>
+                            <td>
+                                <span class="status-badge {{ 'status-approved' if msg.status == 'Read' else 'status-pending' }}">
+                                    {{ msg.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-stack">
+                                    {% if msg.status != 'Read' %}
+                                    <form action="{{ url_for('admin_update_p2p_message_status', msg_id=msg.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="Read">
+                                        <button type="submit" class="btn btn-approve btn-sm">✓ Mark Read</button>
+                                    </form>
+                                    {% endif %}
+                                    <form action="{{ url_for('admin_delete_p2p_message', msg_id=msg.id) }}" method="POST" style="display:inline;">
+                                        <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Delete message from {{ msg.sender_name | e }}?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr class="empty-row">
+                            <td colspan="6" style="text-align:center; padding:28px; color:var(--muted);">No customer offline messages received yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const ADMIN_ROUTES = {{ routes_json | tojson }};
+
+        function filterP2PTables() {
+            const q = (document.getElementById('p2pSearchInput').value || '').toLowerCase().trim();
+            document.querySelectorAll('.p2p-searchable-row').forEach(row => {
+                row.style.display = (!q || row.textContent.toLowerCase().includes(q)) ? '' : 'none';
+            });
+        }
+
+        function initManifestChecker() {
+            const routeSel = document.getElementById('manifestRouteSelect');
+            const dateIn = document.getElementById('manifestDateInput');
+            if (!routeSel || !dateIn) return;
+            dateIn.value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+            routeSel.innerHTML = '';
+            ADMIN_ROUTES.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = String(r.id);
+                opt.textContent = r.origin + ' → ' + r.destination;
+                routeSel.appendChild(opt);
+            });
+            populateManifestTimes();
+        }
+
+        function populateManifestTimes() {
+            const routeSel = document.getElementById('manifestRouteSelect');
+            const timeSel = document.getElementById('manifestTimeSelect');
+            if (!routeSel || !timeSel) return;
+            const r = ADMIN_ROUTES.find(item => String(item.id) === routeSel.value);
+            timeSel.innerHTML = '';
+            const times = (r && r.departure_times && r.departure_times.length) ? r.departure_times : ['06:00 AM'];
+            times.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t;
+                opt.textContent = t;
+                timeSel.appendChild(opt);
+            });
+            loadManifestSeats();
+        }
+
+        async function loadManifestSeats() {
+            const routeSel = document.getElementById('manifestRouteSelect');
+            const dateIn = document.getElementById('manifestDateInput');
+            const timeSel = document.getElementById('manifestTimeSelect');
+            const strip = document.getElementById('manifestSeatStrip');
+            const badge = document.getElementById('manifestRemainingBadge');
+            const summary = document.getElementById('manifestSummaryText');
+            if (!routeSel || !routeSel.value || !dateIn.value || !timeSel.value) return;
+
+            let occupied = [];
+            let rem = 14;
+            try {
+                const url = `/api/p2p/occupied-seats?route_id=${encodeURIComponent(routeSel.value)}&date=${encodeURIComponent(dateIn.value)}&time=${encodeURIComponent(timeSel.value)}`;
+                const resp = await fetch(url);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    occupied = data.occupied_seats || [];
+                    rem = data.remaining_seats ?? (14 - occupied.length);
+                }
+            } catch (e) {}
+
+            badge.textContent = `${rem} / 14 Seats Available`;
+            summary.textContent = occupied.length
+                ? `Reserved Seat(s): #${occupied.join(', #')}`
+                : 'All 14 seats are currently available for this departure';
+
+            strip.innerHTML = '';
+            for (let s = 1; s <= 14; s++) {
+                const isTaken = occupied.includes(s);
+                const div = document.createElement('div');
+                div.className = 'manifest-seat-box' + (isTaken ? ' taken' : '');
+                div.innerHTML = `<span>#${s}</span><small>${isTaken ? 'Taken' : 'Open'}</small>`;
+                strip.appendChild(div);
+            }
+        }
+
+        initManifestChecker();
+    </script>
+
+    <script>
+        (function removeInjectedExtensionWidgets() {
+            const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
+            const ALLOWED_IDS = new Set([
+                'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+            ]);
+
+            function isExtensionWidget(el) {
+                if (!el || el.nodeType !== 1) return false;
+                if (ALLOWED_IDS.has(el.id)) return false;
+                if (el.classList && (
+                    el.classList.contains('p2p-navbar') ||
+                    el.classList.contains('p2p-carousel-viewport') ||
+                    el.classList.contains('p2p-container') ||
+                    el.classList.contains('offline-msg-launcher') ||
+                    el.classList.contains('offline-msg-panel') ||
+                    el.classList.contains('visayas-modal-backdrop') ||
+                    el.classList.contains('site-header') ||
+                    el.classList.contains('topbar') ||
+                    el.classList.contains('page-main') ||
+                    el.classList.contains('dashboard-main')
+                )) return false;
+
+                // Any element with a shadowRoot, or chrome-extension:// / moz-extension://, or fixed bottom-right circle not belonging to our site
+                if (el.shadowRoot) return true;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag.includes('-')) return true; // Custom web component injected by extension
+                const htmlStr = (el.outerHTML || '').toLowerCase();
+                if (htmlStr.includes('acrobat') || htmlStr.includes('adobe') || htmlStr.includes('chrome-extension://') || htmlStr.includes('extension://')) {
+                    return true;
+                }
+                const cs = window.getComputedStyle(el);
+                if ((cs.position === 'fixed' || cs.position === 'sticky') && !ALLOWED_IDS.has(el.id)) {
+                    return true;
+                }
+                if (el.parentElement === document.documentElement && tag !== 'HEAD' && tag !== 'BODY') {
+                    return true;
+                }
+                return false;
+            }
+
+            function sweep() {
+                if (document.documentElement) {
+                    Array.from(document.documentElement.children).forEach(child => {
+                        if (child.tagName !== 'HEAD' && child.tagName !== 'BODY') {
+                            child.remove();
+                        }
+                    });
+                }
+                if (document.body) {
+                    Array.from(document.body.children).forEach(child => {
+                        if (isExtensionWidget(child)) {
+                            child.style.setProperty('display', 'none', 'important');
+                            child.remove();
+                        }
+                    });
+                }
+            }
+
+            sweep();
+            const obs = new MutationObserver(() => sweep());
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+            setInterval(sweep, 400);
+        })();
+    </script>
+
+</body>
+</html>
