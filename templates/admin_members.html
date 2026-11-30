@@ -443,7 +443,7 @@
                         {% for m in members %}
                         <tr class="member-row {{ 'selected' if selected_member and selected_member.id == m.id else '' }}"
                             data-batch="{{ (m.batch_number or '') | lower | trim }}"
-                            data-search="{{ (m.full_name ~ ' | ' ~ m.member_code ~ ' | ' ~ (m.plate_number or '') ~ ' | ' ~ (m.mv_file_number or '') ~ ' | ' ~ (m.franchise_case or '') ~ ' | ' ~ (m.batch_number or '') ~ ' | ' ~ (m.unit_name or '') ~ ' | ' ~ (m.vehicle or '')) | lower }}"
+                            data-search="{{ (m.full_name ~ ' | ' ~ m.member_code ~ ' | ' ~ (m.member_id_no or '') ~ ' | ' ~ (m.plate_number or '') ~ ' | ' ~ (m.mv_file_number or '') ~ ' | ' ~ (m.franchise_case or '') ~ ' | ' ~ (m.batch_number or '') ~ ' | ' ~ (m.unit_name or '') ~ ' | ' ~ (m.vehicle or '')) | lower }}"
                             onclick="window.location.href='{{ url_for('admin_members_page', selected_id=m.id) }}'">
                             <td>
                                 <span class="m-name">{{ m.full_name }}</span>
@@ -633,8 +633,8 @@
                         <input type="text" name="address" placeholder="e.g. Taytay Rizal">
                     </div>
                     <div class="form-field">
-                        <label>Member ID</label>
-                        <input type="text" name="member_id_no" placeholder="Optional secondary ID">
+                        <label>Member ID (Auto-Assigned)</label>
+                        <input type="text" name="member_id_no" value="{{ next_id_no }}" placeholder="Auto: 2023-0001+">
                     </div>
                     <div class="form-field">
                         <label>Driver license</label>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261123darkcrimson2"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261130autocodes"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -50,6 +50,7 @@
           </div>
           <div class="toolbar-actions">
             <button id="manage-users-button" class="button button-secondary hidden">Manage users</button>
+            <button id="auto-assign-codes-button" class="button button-secondary hidden" title="Auto-assign Member Codes (EA0001+) and ID Numbers (2023-0001+) from Batch 1 to last batch">🔢 Auto-Assign Codes</button>
             <a id="folders-button" href="{{ url_for('office_db.folders_page', auto=1) }}" target="_blank" class="button button-secondary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">📁 Documents ↗</a>
             <button id="export-button" class="button button-secondary">Export Excel</button>
             <button id="import-button" class="button button-secondary">Import Excel</button>
@@ -89,9 +90,9 @@
         <input id="member-id" type="hidden">
         <div class="form-grid">
           <label>Full name *<input name="full_name" required maxlength="255"></label>
-          <label>Member code<input name="member_code" maxlength="255"></label>
+          <label>Member code (auto-assigned)<input name="member_code" maxlength="255" placeholder="Auto: EA0001+"></label>
           <label class="wide">Address<input name="address" maxlength="2000"></label>
-          <label>ID number<input name="id_number" maxlength="255"></label>
+          <label>ID number (auto-assigned)<input name="id_number" maxlength="255" placeholder="Auto: 2023-0001+"></label>
           <label>Driver license number<input name="driver_license_number" maxlength="255"></label>
           <label>Unit name<input name="unit_name" maxlength="255"></label>
           <label>Vehicle make<input name="vehicle_make" maxlength="255"></label>
