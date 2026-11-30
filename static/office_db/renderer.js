@@ -139,6 +139,8 @@ function createBrowserApi() {
     updateUser: (id, data) => request(`/api/users/${encodeURIComponent(id)}`, { method: "PUT", body: data }),
     deleteUser: (id) => request(`/api/users/${encodeURIComponent(id)}`, { method: "DELETE" }),
     listMembers: (search) => request(`/api/members?search=${encodeURIComponent(search || "")}`),
+    getNextCodes: () => request("/api/members/next-codes"),
+    autoAssignCodes: () => request("/api/members/auto-assign-codes", { method: "POST", body: {} }),
     getMember: (id) => request(`/api/members/${encodeURIComponent(id)}`),
     saveMember: (member) => request(member.id ? `/api/members/${encodeURIComponent(member.id)}` : "/api/members", {
       method: member.id ? "PUT" : "POST",
@@ -238,6 +240,7 @@ function applyRolePermissions() {
   show($("#new-member-button"), canEdit);
   show($("#import-button"), canEdit);
   show($("#manage-users-button"), states.role === "Admin");
+  show($("#auto-assign-codes-button"), states.role === "Admin");
 }
 
 async function enterSignedInState(username, role) {
@@ -269,7 +272,7 @@ function renderMembers(members) {
   $("#member-count").textContent = `${members.length} member${members.length === 1 ? "" : "s"}${members.length === 500 ? " (showing the first 500)" : ""}`;
   $("#member-rows").innerHTML = members.length ? members.map((member) => `
     <tr class="member-row${member.id === states.activeMemberId ? " selected" : ""}" data-member-id="${text(member.id)}">
-      <td><span class="member-primary">${text(member.full_name)}</span><span class="member-secondary">${text(member.member_code || "No member code")}</span></td>
+      <td><span class="member-primary">${text(member.full_name)}</span><span class="member-secondary">${text([member.member_code || "No member code", member.id_number, member.batch_number].filter(Boolean).join(" · "))}</span></td>
       <td>${text([member.unit_name, [member.vehicle_make, member.vehicle_model].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "—")}</td>
       <td>${text(member.plate_number || "—")}</td>
       <td><span class="pill ${text(member.status)}">${text(member.status)}</span></td>
@@ -465,7 +468,7 @@ async function selectMember(id) {
   if (result) renderDetail(result);
 }
 
-function openMemberForm(member) {
+async function openMemberForm(member) {
   const form = $("#member-form");
   form.reset();
   $("#member-id").value = member?.id || "";
@@ -474,7 +477,14 @@ function openMemberForm(member) {
     const input = form.elements.namedItem(key);
     if (input) input.value = value ?? "";
   }
-  if (!member) form.elements.namedItem("status").value = "Active";
+  if (!member) {
+    form.elements.namedItem("status").value = "Active";
+    try {
+      const next = await enasia.getNextCodes();
+      if (next && next.member_code) form.elements.namedItem("member_code").value = next.member_code;
+      if (next && next.id_number) form.elements.namedItem("id_number").value = next.id_number;
+    } catch (e) {}
+  }
   $("#member-dialog").showModal();
 }
 
@@ -653,6 +663,23 @@ $("#manage-users-button").addEventListener("click", async () => {
   $("#users-dialog").showModal();
   await loadUsers();
 });
+
+const autoAssignCodesBtn = $("#auto-assign-codes-button");
+if (autoAssignCodesBtn) {
+  autoAssignCodesBtn.addEventListener("click", async () => {
+    const ok = confirm(
+      "Re-assign Member Codes (starting EA0001) and ID Numbers (starting 2023-0001) for all members ordered from Batch 1 up to the last batch?\n\nAll member passwords, payments, monthly dues, and uploaded documents will be preserved."
+    );
+    if (!ok) return;
+    const result = await run(() => enasia.autoAssignCodes());
+    if (!result) return;
+    showNotice(
+      `Assigned ${result.updated} members (EA0001 to ${result.last_member_code} · 2023-0001 to ${result.last_id_number}). Next new member: ${result.next_member_code} / ${result.next_id_number}.`
+    );
+    await loadMembers($("#member-search").value.trim());
+    if (states.activeMemberId) await selectMember(states.activeMemberId);
+  });
+}
 
 $("#user-form").addEventListener("submit", async (event) => {
   event.preventDefault();
