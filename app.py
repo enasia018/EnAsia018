@@ -436,13 +436,29 @@ class VanTransaction(db.Model):
 
 
 def generate_next_member_code():
-    existing_codes = [m.member_code for m in Member.query.all() if m.member_code]
-    max_num = 0
-    for code in existing_codes:
-        match = re.search(r"(\d+)$", code)
-        if match:
-            max_num = max(max_num, int(match.group(1)))
-    return f"ENS-{max_num + 1:05d}"
+    try:
+        return generate_next_office_member_code()
+    except Exception:
+        existing_codes = [m.member_code for m in Member.query.all() if m.member_code]
+        max_num = 0
+        for code in existing_codes:
+            match = re.match(r"^EA(\d+)$", code.strip(), re.IGNORECASE)
+            if match:
+                max_num = max(max_num, int(match.group(1)))
+        return f"EA{max_num + 1:04d}"
+
+
+def generate_next_member_id_no():
+    try:
+        return generate_next_office_id_number()
+    except Exception:
+        existing_ids = [m.member_id_no for m in Member.query.all() if m.member_id_no]
+        max_num = 0
+        for id_no in existing_ids:
+            match = re.match(r"^2023-(\d+)$", id_no.strip())
+            if match:
+                max_num = max(max_num, int(match.group(1)))
+        return f"2023-{max_num + 1:04d}"
 
 
 def sync_local_seed_file():
@@ -842,7 +858,10 @@ from office_db import (
     init_office_db,
     _models as office_models,
     _now_iso,
+    _member_batch_sort_key,
     _sync_office_member_to_portal,
+    generate_next_office_member_code,
+    generate_next_office_id_number,
     sync_all_office_members_to_portal,
     sync_portal_member_to_office,
 )
@@ -1858,7 +1877,7 @@ def admin_change_my_password():
 def admin_members_page():
     if not session.get("logged_in"):
         return redirect(url_for("admin_login"))
-    all_members = Member.query.order_by(db.func.upper(Member.full_name)).all()
+    all_members = sorted(Member.query.all(), key=_member_batch_sort_key)
     selected_id = request.args.get("selected_id", type=int)
     selected_member = None
     if selected_id:
@@ -1866,11 +1885,13 @@ def admin_members_page():
     if selected_member is None and all_members:
         selected_member = all_members[0]
     next_code = generate_next_member_code()
+    next_id_no = generate_next_member_id_no()
     return render_template(
         "admin_members.html",
         members=all_members,
         selected_member=selected_member,
         next_code=next_code,
+        next_id_no=next_id_no,
     )
 
 
@@ -1882,6 +1903,10 @@ def admin_add_member():
     member_code = request.form.get("member_code", "").strip().upper()
     if not member_code:
         member_code = generate_next_member_code()
+
+    member_id_no = request.form.get("member_id_no", "").strip()
+    if not member_id_no:
+        member_id_no = generate_next_member_id_no()
 
     full_name = request.form.get("full_name", "").strip().upper()
     password = request.form.get("password", "").strip()
@@ -1899,7 +1924,7 @@ def admin_add_member():
         full_name=full_name,
         status=request.form.get("status", "Active").strip() or "Active",
         address=request.form.get("address", "").strip() or None,
-        member_id_no=request.form.get("member_id_no", "").strip() or None,
+        member_id_no=member_id_no,
         driver_license=request.form.get("driver_license", "").strip() or None,
         unit_name=request.form.get("unit_name", "").strip() or None,
         vehicle=request.form.get("vehicle", "").strip() or None,
@@ -2050,7 +2075,7 @@ def admin_export_members():
     if not session.get("logged_in"):
         return redirect(url_for("admin_login"))
 
-    all_members = Member.query.order_by(db.func.upper(Member.full_name)).all()
+    all_members = sorted(Member.query.all(), key=_member_batch_sort_key)
     output = StringIO()
     output.write("\ufeff")  # UTF-8 BOM for Excel
     writer = csv.writer(output)
@@ -2180,7 +2205,7 @@ def admin_import_members():
 
         target.status = get_col(r, "status") or target.status or "Active"
         target.address = get_col(r, "address") or target.address
-        target.member_id_no = get_col(r, "member_id", "member_id_no") or target.member_id_no
+        target.member_id_no = get_col(r, "member_id", "member_id_no") or target.member_id_no or generate_next_member_id_no()
         target.driver_license = get_col(r, "driver_license", "license") or target.driver_license
         target.unit_name = get_col(r, "unit_name", "unit") or target.unit_name
         target.vehicle = get_col(r, "vehicle", "unit_vehicle", "year_model") or target.vehicle

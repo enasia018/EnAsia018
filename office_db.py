@@ -105,11 +105,171 @@ PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,50}$")
 BASE64_RE = re.compile(r"^[A-Za-z0-9+/]*={0,2}$")
 UUID_RE = re.compile(r"^[0-9a-fA-F-]+$")
+EA_MEMBER_CODE_RE = re.compile(r"^EA(\d+)$", re.IGNORECASE)
+YEAR_ID_NUMBER_RE = re.compile(r"^2023-(\d+)$")
+BATCH_NUM_RE = re.compile(r"batch\s*(\d+)", re.IGNORECASE)
 
 _db = None
 _models = {}
 _portal_member_model = None
 _login_attempts = {}
+
+
+def _member_batch_sort_key(member):
+    """Sort members naturally from BATCH 1 -> BATCH 1 ADD -> BATCH 2 -> ... -> Last Batch -> blank."""
+    batch_raw = (getattr(member, "batch_number", "") or "").strip()
+    m = BATCH_NUM_RE.search(batch_raw)
+    if not m:
+        m = re.match(r"^\s*(\d+)\b", batch_raw)
+    if m:
+        has_batch = 0
+        batch_num = int(m.group(1))
+        is_add = 1 if "add" in batch_raw.lower() else 0
+    else:
+        has_batch = 1
+        batch_num = 999999
+        is_add = 1
+
+    code_raw = (getattr(member, "member_code", "") or "").strip()
+    code_num_match = re.search(r"(\d+)$", code_raw)
+    code_num = int(code_num_match.group(1)) if code_num_match else 999999999
+
+    created_at = getattr(member, "created_at", "") or ""
+    full_name = (getattr(member, "full_name", "") or "").strip().lower()
+    member_id = str(getattr(member, "id", "") or "")
+    return (has_batch, batch_num, is_add, batch_raw.lower(), code_num, created_at, full_name, member_id)
+
+
+def generate_next_office_member_code():
+    """Return the next sequential Member Code starting at EA0001 (e.g., EA0001, EA0002, ...)."""
+    max_num = 0
+    if "OfficeMember" in _models:
+        OfficeMember = _models["OfficeMember"]
+        for (code,) in _db.session.query(OfficeMember.member_code).all():
+            if code:
+                m = EA_MEMBER_CODE_RE.match(code.strip())
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+    if _portal_member_model is not None:
+        PortalMember = _portal_member_model
+        for (code,) in _db.session.query(PortalMember.member_code).all():
+            if code:
+                m = EA_MEMBER_CODE_RE.match(code.strip())
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+    return f"EA{max_num + 1:04d}"
+
+
+def generate_next_office_id_number():
+    """Return the next sequential Member ID Number starting at 2023-0001 (e.g., 2023-0001, 2023-0002, ...)."""
+    max_num = 0
+    if "OfficeMember" in _models:
+        OfficeMember = _models["OfficeMember"]
+        for (id_no,) in _db.session.query(OfficeMember.id_number).all():
+            if id_no:
+                m = YEAR_ID_NUMBER_RE.match(id_no.strip())
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+    if _portal_member_model is not None:
+        PortalMember = _portal_member_model
+        for (id_no,) in _db.session.query(PortalMember.member_id_no).all():
+            if id_no:
+                m = YEAR_ID_NUMBER_RE.match(id_no.strip())
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+    return f"2023-{max_num + 1:04d}"
+
+
+def assign_sequential_member_codes_by_batch(force=False):
+    """Assign Member Codes (EA0001+) and ID Numbers (2023-0001+) ordered from Batch 1 to Last Batch.
+
+    Preserves all payments, monthly dues, uploaded documents (linked by OfficeMember.id UUID),
+    and Member Portal passwords (by updating existing PortalMember rows in place via two-phase rename).
+    """
+    if "OfficeMember" not in _models:
+        return {"updated": 0}
+    OfficeMember = _models["OfficeMember"]
+    PortalMember = _portal_member_model
+
+    office_members = OfficeMember.query.all()
+    portal_members = PortalMember.query.all() if PortalMember is not None else []
+    if not office_members and not portal_members:
+        return {"updated": 0}
+
+    if not force:
+        has_legacy_office_code = any(
+            not EA_MEMBER_CODE_RE.match((om.member_code or "").strip())
+            for om in office_members
+        )
+        has_any_2023_office_id = any(
+            YEAR_ID_NUMBER_RE.match((om.id_number or "").strip())
+            for om in office_members
+        )
+        needs_migration = (
+            has_legacy_office_code
+            or (bool(office_members) and not has_any_2023_office_id)
+        )
+        if not needs_migration:
+            return {"updated": 0, "skipped": True}
+
+    office_sorted = sorted(office_members, key=_member_batch_sort_key)
+
+    portal_by_code = {
+        (pm.member_code or "").strip().lower(): pm
+        for pm in portal_members
+        if pm.member_code
+    }
+    office_pairs = []
+    for om in office_sorted:
+        old_code = (om.member_code or "").strip()
+        pm = portal_by_code.get(old_code.lower()) if old_code else None
+        office_pairs.append((om, pm))
+
+    # Phase 1: Assign temporary unique member_code values to avoid UniqueViolation during swap
+    tmp_token = uuid.uuid4().hex[:6]
+    for i, (om, pm) in enumerate(office_pairs, start=1):
+        om.member_code = f"__MIG_O_{tmp_token}_{i}"
+        if pm is not None:
+            pm.member_code = f"__MIG_P_{tmp_token}_{i}"
+    _db.session.flush()
+
+    # Phase 2: Assign sequential EA0001+ and 2023-0001+ starting from Batch 1
+    ts = _now_iso()
+    default_pw_hash = generate_password_hash("Password123")
+    seq = 0
+    for om, pm in office_pairs:
+        seq += 1
+        new_code = f"EA{seq:04d}"
+        new_id = f"2023-{seq:04d}"
+        om.member_code = new_code
+        om.id_number = new_id
+        om.updated_at = ts
+
+        if PortalMember is not None:
+            if pm is not None:
+                pm.member_code = new_code
+                pm.member_id_no = new_id
+                _sync_office_member_to_portal(
+                    om,
+                    default_pw_hash=default_pw_hash,
+                    portal_by_code={new_code.lower(): pm},
+                )
+            else:
+                _sync_office_member_to_portal(
+                    om,
+                    default_pw_hash=default_pw_hash,
+                    portal_by_code={},
+                )
+
+    _db.session.commit()
+    return {
+        "updated": seq,
+        "office_members_updated": len(office_pairs),
+        "last_member_code": f"EA{seq:04d}" if seq else "",
+        "last_id_number": f"2023-{seq:04d}" if seq else "",
+        "next_member_code": f"EA{seq + 1:04d}",
+        "next_id_number": f"2023-{seq + 1:04d}",
+    }
 
 
 def _sync_office_member_to_portal(office_member, old_code=None, default_pw_hash=None, portal_by_code=None):
@@ -902,7 +1062,11 @@ def _apply_import(imported, workbook_sha256):
         for entry in imported["members"]:
             m_data = dict(entry["member"])
             if not m_data.get("member_code"):
-                m_data["member_code"] = f"ENS-{uuid.uuid4().hex[:8].upper()}"
+                m_data["member_code"] = generate_next_office_member_code()
+            else:
+                m_data["member_code"] = m_data["member_code"].upper()
+            if not m_data.get("id_number"):
+                m_data["id_number"] = generate_next_office_id_number()
 
             existing = OfficeMember.query.filter(
                 func.lower(OfficeMember.member_code) == m_data["member_code"].lower()
@@ -932,6 +1096,7 @@ def _apply_import(imported, workbook_sha256):
                         kwargs[field] = m_data.get(field, "") or ""
                 target_om = OfficeMember(**kwargs)
                 _db.session.add(target_om)
+                _db.session.flush()
             _sync_office_member_to_portal(target_om, default_pw_hash=default_pw_hash)
             _db.session.flush()
 
@@ -1235,6 +1400,7 @@ def _serialize_member_summary(m):
     return {
         "id": m.id,
         "member_code": m.member_code,
+        "id_number": m.id_number,
         "full_name": m.full_name,
         "address": m.address,
         "unit_name": m.unit_name,
@@ -1605,6 +1771,24 @@ def _member_matches_search(m, raw_search):
     return any(pattern.search(" ".join(f.strip().split())) for f in fields if f)
 
 
+@office_db_bp.route("/api/members/next-codes", methods=["GET"])
+def api_members_next_codes():
+    _require_auth()
+    return _json_response(
+        {
+            "member_code": generate_next_office_member_code(),
+            "id_number": generate_next_office_id_number(),
+        }
+    )
+
+
+@office_db_bp.route("/api/members/auto-assign-codes", methods=["POST"])
+def api_members_auto_assign_codes():
+    _require_auth(require_admin=True)
+    result = assign_sequential_member_codes_by_batch(force=True)
+    return _json_response({"ok": True, **result})
+
+
 @office_db_bp.route("/api/members", methods=["GET", "POST"])
 def api_members():
     OfficeMember = _models["OfficeMember"]
@@ -1612,9 +1796,7 @@ def api_members():
 
     if request.method == "GET":
         search = (request.args.get("search") or "").strip()
-        all_ordered = OfficeMember.query.order_by(
-            func.lower(OfficeMember.full_name)
-        ).all()
+        all_ordered = sorted(OfficeMember.query.all(), key=_member_batch_sort_key)
         if search:
             members = [
                 m for m in all_ordered if _member_matches_search(m, search)
@@ -1627,7 +1809,11 @@ def api_members():
 
     member_data = _validate_member(_read_json_body())
     if not member_data["member_code"]:
-        member_data["member_code"] = f"ENS-{uuid.uuid4().hex[:8].upper()}"
+        member_data["member_code"] = generate_next_office_member_code()
+    else:
+        member_data["member_code"] = member_data["member_code"].upper()
+    if not member_data["id_number"]:
+        member_data["id_number"] = generate_next_office_id_number()
     if OfficeMember.query.filter(
         func.lower(OfficeMember.member_code) == member_data["member_code"].lower()
     ).first():
@@ -1644,7 +1830,14 @@ def api_members():
     _db.session.add(new_member)
     _sync_office_member_to_portal(new_member)
     _db.session.commit()
-    return _json_response({"id": member_id}, 201)
+    return _json_response(
+        {
+            "id": member_id,
+            "member_code": new_member.member_code,
+            "id_number": new_member.id_number,
+        },
+        201,
+    )
 
 
 @office_db_bp.route("/api/members/<member_id>", methods=["GET", "PUT"])
@@ -1702,7 +1895,11 @@ def api_member_detail(member_id):
 
     member_data = _validate_member(_read_json_body())
     if not member_data["member_code"]:
-        member_data["member_code"] = f"ENS-{uuid.uuid4().hex[:8].upper()}"
+        member_data["member_code"] = member.member_code or generate_next_office_member_code()
+    else:
+        member_data["member_code"] = member_data["member_code"].upper()
+    if not member_data["id_number"]:
+        member_data["id_number"] = member.id_number or generate_next_office_id_number()
     conflict = OfficeMember.query.filter(
         func.lower(OfficeMember.member_code) == member_data["member_code"].lower(),
         OfficeMember.id != member.id,
@@ -2727,6 +2924,10 @@ def init_office_db(app, db, portal_member_model=None):
             db.session.rollback()
         try:
             _seed_office_db_if_empty(app)
+        except Exception:
+            db.session.rollback()
+        try:
+            assign_sequential_member_codes_by_batch(force=False)
         except Exception:
             db.session.rollback()
         try:
