@@ -15,6 +15,7 @@ from flask import (
     Flask,
     abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -51,6 +52,17 @@ app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 db = SQLAlchemy(app)
 
 BUSINESS_TIMEZONE = ZoneInfo("Asia/Manila")
+
+
+@app.after_request
+def add_admin_no_cache_headers(response):
+    """Prevent browsers from serving stale cached admin dashboards or API responses."""
+    path = request.path or ""
+    if path.startswith("/admin") or path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 
 def reservation_period(reservation):
@@ -1551,6 +1563,87 @@ def admin_login():
     return render_template("admin_login.html", error=error)
 
 
+def _table_live_stats(model, status_col=None, receipt_col=None):
+    total, max_id = db.session.query(
+        db.func.count(model.id),
+        db.func.coalesce(db.func.max(model.id), 0),
+    ).one()
+    data = {
+        "count": int(total or 0),
+        "max_id": int(max_id or 0),
+    }
+    if status_col is not None:
+        rows = (
+            db.session.query(status_col, db.func.count(model.id))
+            .group_by(status_col)
+            .all()
+        )
+        data["statuses"] = {str(s or ""): int(c or 0) for s, c in sorted(rows, key=lambda x: str(x[0] or ""))}
+    if receipt_col is not None:
+        receipt_cnt = (
+            db.session.query(db.func.count(model.id))
+            .filter(receipt_col.isnot(None), receipt_col != "")
+            .scalar()
+        )
+        data["receipts"] = int(receipt_cnt or 0)
+    return data
+
+
+def build_admin_live_status():
+    """Lightweight NeonDB snapshot used by Admin Dashboards to detect new submissions in real time."""
+    reservations = _table_live_stats(Reservation, Reservation.status, Reservation.receipt)
+    franchise_apps = _table_live_stats(FranchiseApplication, FranchiseApplication.status)
+    tour_apps = _table_live_stats(TourApplication, TourApplication.status, TourApplication.receipt)
+    gcash_payments = _table_live_stats(GCashPayment, GCashPayment.status, GCashPayment.receipt)
+    p2p_bookings = _table_live_stats(P2PBooking, P2PBooking.status, P2PBooking.receipt)
+    p2p_messages = _table_live_stats(P2PMessage, P2PMessage.status)
+    p2p_routes = _table_live_stats(P2PRoute, P2PRoute.status)
+    vans = _table_live_stats(Van, Van.status)
+    members = _table_live_stats(Member, Member.status)
+
+    counts = {
+        "reservations": reservations["count"],
+        "franchise_apps": franchise_apps["count"],
+        "tour_apps": tour_apps["count"],
+        "gcash_payments": gcash_payments["count"],
+        "p2p_bookings": p2p_bookings["count"],
+        "p2p_messages": p2p_messages["count"],
+        "p2p_routes": p2p_routes["count"],
+        "vans": vans["count"],
+        "members": members["count"],
+    }
+    full_payload = {
+        "reservations": reservations,
+        "franchise_apps": franchise_apps,
+        "tour_apps": tour_apps,
+        "gcash_payments": gcash_payments,
+        "p2p_bookings": p2p_bookings,
+        "p2p_messages": p2p_messages,
+        "p2p_routes": p2p_routes,
+        "vans": vans,
+        "members": members,
+    }
+    p2p_payload = {
+        "p2p_bookings": p2p_bookings,
+        "p2p_messages": p2p_messages,
+        "p2p_routes": p2p_routes,
+    }
+    return {
+        "ok": True,
+        "counts": counts,
+        "signature": json.dumps(full_payload, sort_keys=True, separators=(",", ":")),
+        "p2p_signature": json.dumps(p2p_payload, sort_keys=True, separators=(",", ":")),
+        "checked_at": datetime.now(BUSINESS_TIMEZONE).strftime("%I:%M:%S %p"),
+    }
+
+
+@app.route("/admin/api/live-status")
+def admin_api_live_status():
+    if not session.get("logged_in"):
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    return jsonify(build_admin_live_status())
+
+
 @app.route("/admin/dashboard")
 def admin_dashboard():
     if not session.get("logged_in"):
@@ -1597,6 +1690,7 @@ def admin_dashboard():
         p2p_messages=all_p2p_messages,
         current_username=session.get("admin_username", "admin"),
         current_role=session.get("admin_role", "Admin"),
+        initial_live_status=build_admin_live_status(),
     )
 
 
@@ -2956,6 +3050,7 @@ def admin_p2p_dashboard():
         pending_count=pending_count,
         current_username=session.get("admin_username", "admin"),
         current_role=session.get("admin_role", "Admin"),
+        initial_live_status=build_admin_live_status(),
     )
 
 
