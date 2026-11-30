@@ -381,6 +381,61 @@
             .kpi-value { font-size: 1.25rem !important; }
         }
 
+        /* Live Auto-Refresh Pill & Notification Banner */
+        .live-sync-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+        }
+        .live-sync-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+            animation: livePulse 2s infinite;
+            flex-shrink: 0;
+        }
+        .live-sync-btn.paused .live-sync-dot {
+            background: #9ca3af;
+            animation: none;
+            box-shadow: none;
+        }
+        @keyframes livePulse {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .live-refresh-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+            border-radius: var(--radius-md);
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 6px 20px rgba(66, 12, 16, 0.14);
+        }
+        .live-refresh-banner.is-pending {
+            background: linear-gradient(135deg, #420c10 0%, #68181f 100%);
+            color: #fffdf9;
+            border: 1px solid #e6c65a;
+        }
+        .live-refresh-banner.is-updated {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #6ee7b7;
+        }
+        .live-refresh-banner-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
     </style>
 </head>
 <body>
@@ -394,6 +449,10 @@
             </div>
         </div>
         <div class="topbar-actions">
+            <button type="button" id="liveSyncToggleBtn" class="top-btn live-sync-btn" title="Checks NeonDB every 10 seconds and automatically refreshes when a passenger sends a new seat booking or message">
+                <span class="live-sync-dot"></span>
+                <span id="liveSyncToggleText">Auto-Refresh: ON</span>
+            </button>
             <div class="user-pill">
                 <span>👤 <strong>{{ current_username or 'admin' }}</strong></span>
                 <span class="user-role-tag">{{ current_role or 'Admin' }}</span>
@@ -410,6 +469,15 @@
     </header>
 
     <main class="page-main">
+        <!-- Smart Live Auto-Refresh Notification Banner -->
+        <div id="liveRefreshBanner" class="live-refresh-banner" role="status" aria-live="polite">
+            <span id="liveRefreshBannerMsg"></span>
+            <div class="live-refresh-banner-actions">
+                <button type="button" id="liveRefreshNowBtn" class="btn btn-sm" style="background:#e6c65a; color:#420c10; font-weight:700; display:none;">↻ Refresh Now</button>
+                <button type="button" id="liveRefreshDismissBtn" class="btn btn-secondary btn-sm">✕</button>
+            </div>
+        </div>
+
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -968,6 +1036,215 @@
         }
 
         initManifestChecker();
+
+        // Smart Live Auto-Refresh for P2P Admin Dashboard (polls NeonDB every 10s)
+        (function initP2PLiveAutoRefresh() {
+            const INITIAL_STATUS = {{ (initial_live_status or {}) | tojson }};
+            const STORAGE_KEY_ENABLED = 'enasia_p2p_live_sync_enabled';
+            const STORAGE_KEY_SCROLL = 'enasia_p2p_scroll_y';
+            const STORAGE_KEY_SEARCH = 'enasia_p2p_search_q';
+            const STORAGE_KEY_TOAST = 'enasia_p2p_auto_refreshed_msg';
+
+            const toggleBtn = document.getElementById('liveSyncToggleBtn');
+            const toggleText = document.getElementById('liveSyncToggleText');
+            const banner = document.getElementById('liveRefreshBanner');
+            const bannerMsg = document.getElementById('liveRefreshBannerMsg');
+            const refreshNowBtn = document.getElementById('liveRefreshNowBtn');
+            const dismissBtn = document.getElementById('liveRefreshDismissBtn');
+
+            let baseline = INITIAL_STATUS || {};
+            let autoEnabled = localStorage.getItem(STORAGE_KEY_ENABLED) !== '0';
+            let hasUnsavedFormEdits = false;
+            let pollingStopped = false;
+            let lastCheckTs = 0;
+            let pendingReloadSummary = '';
+
+            document.addEventListener('input', function(ev) {
+                const t = ev.target;
+                if (t && t.id !== 'p2pSearchInput' && t.closest && t.closest('form')) {
+                    hasUnsavedFormEdits = true;
+                }
+            }, true);
+
+            function updateToggleUI() {
+                if (!toggleBtn || !toggleText) return;
+                toggleBtn.classList.toggle('paused', !autoEnabled);
+                toggleText.textContent = autoEnabled ? 'Auto-Refresh: ON' : 'Auto-Refresh: OFF';
+            }
+
+            function showBanner(type, text, showRefreshBtn) {
+                if (!banner || !bannerMsg) return;
+                banner.classList.remove('is-pending', 'is-updated');
+                banner.classList.add(type === 'updated' ? 'is-updated' : 'is-pending');
+                bannerMsg.textContent = text;
+                if (refreshNowBtn) {
+                    refreshNowBtn.style.display = showRefreshBtn ? 'inline-flex' : 'none';
+                }
+                banner.style.display = 'flex';
+            }
+
+            function saveUiStateBeforeReload(summaryText) {
+                try {
+                    sessionStorage.setItem(STORAGE_KEY_SCROLL, String(window.scrollY || 0));
+                    const searchInput = document.getElementById('p2pSearchInput');
+                    if (searchInput) {
+                        sessionStorage.setItem(STORAGE_KEY_SEARCH, searchInput.value || '');
+                    }
+                    if (summaryText) {
+                        sessionStorage.setItem(STORAGE_KEY_TOAST, summaryText);
+                    }
+                } catch (e) {}
+            }
+
+            function restoreUiStateAfterReload() {
+                try {
+                    const savedSearch = sessionStorage.getItem(STORAGE_KEY_SEARCH);
+                    if (savedSearch !== null) {
+                        sessionStorage.removeItem(STORAGE_KEY_SEARCH);
+                        const searchInput = document.getElementById('p2pSearchInput');
+                        if (searchInput && savedSearch) {
+                            searchInput.value = savedSearch;
+                            if (typeof filterP2PTables === 'function') filterP2PTables();
+                        }
+                    }
+                    const savedScroll = sessionStorage.getItem(STORAGE_KEY_SCROLL);
+                    if (savedScroll !== null) {
+                        sessionStorage.removeItem(STORAGE_KEY_SCROLL);
+                        const y = parseInt(savedScroll, 10);
+                        if (!isNaN(y) && y > 0) window.scrollTo(0, y);
+                    }
+                    const savedToast = sessionStorage.getItem(STORAGE_KEY_TOAST);
+                    if (savedToast) {
+                        sessionStorage.removeItem(STORAGE_KEY_TOAST);
+                        showBanner('updated', '✅ P2P Dashboard automatically refreshed — ' + savedToast, false);
+                        setTimeout(() => {
+                            if (banner && banner.classList.contains('is-updated')) {
+                                banner.style.display = 'none';
+                            }
+                        }, 10000);
+                    }
+                } catch (e) {}
+            }
+
+            function isAdminBusy() {
+                if (hasUnsavedFormEdits) return true;
+                const pwPanel = document.getElementById('changeMyPwPanel');
+                if (pwPanel && pwPanel.style.display !== 'none') return true;
+                const active = document.activeElement;
+                if (active && active.id !== 'p2pSearchInput') {
+                    const tag = (active.tagName || '').toUpperCase();
+                    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+                }
+                return false;
+            }
+
+            function describeP2PChanges(oldCounts, newCounts) {
+                const labels = [
+                    ['p2p_bookings', 'P2P Seat Booking'],
+                    ['p2p_messages', 'Offline Customer Message'],
+                    ['p2p_routes', 'P2P Route'],
+                ];
+                const parts = [];
+                labels.forEach(([key, label]) => {
+                    const prev = Number((oldCounts && oldCounts[key]) || 0);
+                    const curr = Number((newCounts && newCounts[key]) || 0);
+                    const diff = curr - prev;
+                    if (diff > 0) {
+                        parts.push(`+${diff} new ${label}${diff > 1 ? 's' : ''}`);
+                    } else if (diff < 0) {
+                        parts.push(`${label} list updated`);
+                    }
+                });
+                return parts.length ? parts.join(', ') : 'P2P booking status or receipt updated';
+            }
+
+            async function checkLiveStatus(force) {
+                if (pollingStopped) return;
+                if (!force && document.visibilityState !== 'visible') return;
+                const now = Date.now();
+                if (!force && now - lastCheckTs < 3000) return;
+                lastCheckTs = now;
+
+                try {
+                    const resp = await fetch('/admin/api/live-status?_=' + now, {
+                        cache: 'no-store',
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    if (resp.status === 401) {
+                        pollingStopped = true;
+                        return;
+                    }
+                    if (!resp.ok) return;
+                    const data = await resp.json();
+                    if (!data || !data.ok || !data.p2p_signature) return;
+
+                    if (!baseline || !baseline.p2p_signature) {
+                        baseline = data;
+                        return;
+                    }
+
+                    if (data.p2p_signature !== baseline.p2p_signature) {
+                        const summary = describeP2PChanges(baseline.counts, data.counts);
+                        const timeLabel = data.checked_at ? ` (${data.checked_at})` : '';
+                        pendingReloadSummary = summary + timeLabel;
+
+                        if (typeof loadManifestSeats === 'function') {
+                            try { loadManifestSeats(); } catch (e) {}
+                        }
+
+                        if (autoEnabled && !isAdminBusy()) {
+                            saveUiStateBeforeReload(pendingReloadSummary);
+                            window.location.reload();
+                            return;
+                        }
+                        showBanner(
+                            'pending',
+                            `🔔 New live P2P update: ${summary}${timeLabel}`,
+                            true
+                        );
+                    }
+                } catch (err) {}
+            }
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', () => {
+                    autoEnabled = !autoEnabled;
+                    try { localStorage.setItem(STORAGE_KEY_ENABLED, autoEnabled ? '1' : '0'); } catch (e) {}
+                    updateToggleUI();
+                    if (autoEnabled) {
+                        if (pendingReloadSummary && !isAdminBusy()) {
+                            saveUiStateBeforeReload(pendingReloadSummary);
+                            window.location.reload();
+                        } else {
+                            checkLiveStatus(true);
+                        }
+                    }
+                });
+            }
+
+            if (refreshNowBtn) {
+                refreshNowBtn.addEventListener('click', () => {
+                    saveUiStateBeforeReload(pendingReloadSummary || 'Manual refresh');
+                    window.location.reload();
+                });
+            }
+
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', () => {
+                    if (banner) banner.style.display = 'none';
+                });
+            }
+
+            updateToggleUI();
+            restoreUiStateAfterReload();
+
+            setInterval(() => checkLiveStatus(false), 10000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') checkLiveStatus(true);
+            });
+            window.addEventListener('focus', () => checkLiveStatus(false));
+        })();
     </script>
 
     <script>
@@ -975,7 +1252,7 @@
             const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
             const ALLOWED_IDS = new Set([
                 'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
-                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel'
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel', 'liveRefreshBanner'
             ]);
 
             function isExtensionWidget(el) {
