@@ -105,6 +105,18 @@ PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,50}$")
 BASE64_RE = re.compile(r"^[A-Za-z0-9+/]*={0,2}$")
 UUID_RE = re.compile(r"^[0-9a-fA-F-]+$")
+JPEG_EXTENSIONS = {".jpg", ".jpeg", ".jfif", ".jpe"}
+ALLOWED_DOC_EXTENSIONS = {".pdf", ".png"} | JPEG_EXTENSIONS
+
+
+def _doc_mime_from_ext(ext):
+    if ext == ".pdf":
+        return "application/pdf"
+    if ext == ".png":
+        return "image/png"
+    return "image/jpeg"
+
+
 EA_MEMBER_CODE_RE = re.compile(r"^EA(\d+)$", re.IGNORECASE)
 YEAR_ID_NUMBER_RE = re.compile(r"^2023-(\d+)$")
 BATCH_NUM_RE = re.compile(r"batch\s*(\d+)", re.IGNORECASE)
@@ -197,19 +209,13 @@ def assign_sequential_member_codes_by_batch(force=False):
         return {"updated": 0}
 
     if not force:
-        has_legacy_office_code = any(
-            not EA_MEMBER_CODE_RE.match((om.member_code or "").strip())
+        # One-time migration only: if ANY member already has an EA#### code, the live data has
+        # already been numbered, so never renumber again on restart (member codes are logins).
+        has_any_ea_code = any(
+            EA_MEMBER_CODE_RE.match((om.member_code or "").strip())
             for om in office_members
         )
-        has_any_2023_office_id = any(
-            YEAR_ID_NUMBER_RE.match((om.id_number or "").strip())
-            for om in office_members
-        )
-        needs_migration = (
-            has_legacy_office_code
-            or (bool(office_members) and not has_any_2023_office_id)
-        )
-        if not needs_migration:
+        if has_any_ea_code:
             return {"updated": 0, "skipped": True}
 
     office_sorted = sorted(office_members, key=_member_batch_sort_key)
@@ -2073,13 +2079,11 @@ def _build_verified_office_document(member_id, item, existing_doc=None):
         item.get("mime_type", ""), "File type", required=True, max_len=100
     )
     ext = os.path.splitext(filename)[1].lower()
-    if ext not in {".pdf", ".jpg", ".jpeg", ".png"}:
-        raise ApiError(f'"{filename}": Upload PDF, JPG, or PNG documents only.', 400)
-    if mime_type not in {"application/pdf", "image/jpeg", "image/png"}:
-        raise ApiError(
-            f'"{filename}": File content type does not match an allowed PDF, JPG, or PNG document.',
-            400,
-        )
+    if ext not in ALLOWED_DOC_EXTENSIONS:
+        raise ApiError(f'"{filename}": Upload PDF, JPG, JFIF, or PNG documents only.', 400)
+    # Always derive the stored content type from the file extension so JFIF screenshots
+    # (which browsers report inconsistently) are saved and displayed as normal JPEG images.
+    mime_type = _doc_mime_from_ext(ext)
 
     b64_content = item.get("content_base64")
     if not isinstance(b64_content, str) or not BASE64_RE.match(b64_content):
@@ -2096,7 +2100,7 @@ def _build_verified_office_document(member_id, item, existing_doc=None):
 
     sig_ok = (
         (ext == ".pdf" and content[:5] == b"%PDF-")
-        or (ext in (".jpg", ".jpeg") and content[:3] == b"\xff\xd8\xff")
+        or (ext in JPEG_EXTENSIONS and content[:3] == b"\xff\xd8\xff")
         or (ext == ".png" and content[:8] == b"\x89PNG\r\n\x1a\n")
     )
     if not sig_ok:
@@ -2148,7 +2152,7 @@ def api_member_documents_upload(member_id):
     if isinstance(body.get("documents"), list):
         items = body["documents"]
         if not items:
-            raise ApiError("Choose at least one PDF, JPG, or PNG document to upload.", 400)
+            raise ApiError("Choose at least one PDF, JPG, JFIF, or PNG document to upload.", 400)
         if len(items) > 50:
             raise ApiError("You can upload up to 50 documents at a time.", 400)
 
@@ -2455,13 +2459,11 @@ def _build_verified_folder_document(folder_id, item):
         item.get("mime_type", ""), "File type", required=True, max_len=120
     )
     ext = os.path.splitext(filename)[1].lower()
-    if ext not in {".pdf", ".jpg", ".jpeg", ".png"}:
-        raise ApiError(f'"{filename}": Upload PDF, JPG, or PNG documents only.', 400)
-    if mime_type not in {"application/pdf", "image/jpeg", "image/png"}:
-        raise ApiError(
-            f'"{filename}": File content type does not match an allowed PDF, JPG, or PNG document.',
-            400,
-        )
+    if ext not in ALLOWED_DOC_EXTENSIONS:
+        raise ApiError(f'"{filename}": Upload PDF, JPG, JFIF, or PNG documents only.', 400)
+    # Always derive the stored content type from the file extension so JFIF screenshots
+    # (which browsers report inconsistently) are saved and displayed as normal JPEG images.
+    mime_type = _doc_mime_from_ext(ext)
 
     b64_content = item.get("content_base64")
     if not isinstance(b64_content, str) or not BASE64_RE.match(b64_content):
@@ -2478,7 +2480,7 @@ def _build_verified_folder_document(folder_id, item):
 
     sig_ok = (
         (ext == ".pdf" and content[:5] == b"%PDF-")
-        or (ext in (".jpg", ".jpeg") and content[:3] == b"\xff\xd8\xff")
+        or (ext in JPEG_EXTENSIONS and content[:3] == b"\xff\xd8\xff")
         or (ext == ".png" and content[:8] == b"\x89PNG\r\n\x1a\n")
     )
     if not sig_ok:
