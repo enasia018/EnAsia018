@@ -168,7 +168,7 @@
         margin-top: 2px;
       }
     </style>
-    <script defer src="{{ url_for('static', filename='office_db/folders.js') }}?v=20261123darkcrimson2"></script>
+    <script defer src="{{ url_for('static', filename='office_db/folders.js') }}?v=20261201jfif"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2">
     <header class="topbar">
@@ -253,8 +253,8 @@
           <button type="button" class="icon-button" data-close="folder-upload-dialog" aria-label="Close">×</button>
         </div>
         <input id="folder-upload-folder-id" type="hidden">
-        <label>Select one or multiple files (PDF, JPG, PNG — use Ctrl+Click or Shift+Click for multiple)
-          <input id="folder-upload-files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+        <label>Select one or multiple files (PDF, JPG, JFIF, PNG — use Ctrl+Click or Shift+Click for multiple)
+          <input id="folder-upload-files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.jpe,.png,application/pdf,image/jpeg,image/pjpeg,image/png" required>
         </label>
         <p class="muted" style="margin: 0;">You can customize the title/label and notes for each selected file below before uploading.</p>
         <div id="folder-upload-preview-list" class="payment-list" style="max-height: 45vh; overflow-y: auto;"></div>

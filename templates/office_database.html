@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261130autocodes"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261201multiupload"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -173,7 +173,7 @@
         <label>Document type<input name="document_type" required maxlength="100" placeholder="For example: OR, CR, or Driver License"></label>
         <label id="document-upload-issue-date-label" hidden>Issue date<input name="issue_date" type="date"></label>
         <label id="document-upload-expiry-date-label" hidden>Expiry date<input name="expiry_date" type="date"></label>
-        <label id="document-upload-file-label">Select PDF, JPG, or PNG file<input id="document-upload-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+        <label id="document-upload-file-label">Select PDF, JPG, JFIF, or PNG file<input id="document-upload-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.jfif,.jpe,.png,application/pdf,image/jpeg,image/pjpeg,image/png" required></label>
         <div class="modal-actions"><button type="button" class="button button-quiet" data-close="document-upload-dialog">Cancel</button><button class="button button-primary">Upload document</button></div>
       </form>
     </dialog>
@@ -188,8 +188,8 @@
           <button type="button" class="icon-button" data-close="multiple-documents-upload-dialog" aria-label="Close">×</button>
         </div>
         <input id="multiple-documents-member-id" type="hidden">
-        <label>Select multiple PDF, JPG, or PNG files (Ctrl+Click or Shift+Click to pick several files)
-          <input id="multiple-documents-files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+        <label>Select multiple PDF, JPG, JFIF, or PNG files (Ctrl+Click or Shift+Click to pick several files)
+          <input id="multiple-documents-files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.jpe,.png,application/pdf,image/jpeg,image/pjpeg,image/png" required>
         </label>
         <p class="muted" style="margin: 0;">Each selected file below can have its own Document Type (auto-detected from the file name, such as PA, CPC, OR, CR, or Driver License) and optional Issue/Expiry dates.</p>
         <div id="multiple-documents-list" class="payment-list" style="max-height: 45vh; overflow-y: auto;"></div>
