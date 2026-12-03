@@ -312,7 +312,7 @@ function renderUploadFilesPreview() {
   const files = Array.from($("#folder-upload-files").files || []);
   const list = $("#folder-upload-preview-list");
   if (!files.length) {
-    list.innerHTML = '<p class="muted">No files chosen yet. Select one or more PDF, JPG, or PNG files above.</p>';
+    list.innerHTML = '<p class="muted">No files chosen yet. Select one or more PDF, JPG, JFIF, or PNG files above.</p>';
     return;
   }
   list.innerHTML = files.map((file, idx) => {
@@ -381,7 +381,7 @@ $("#folder-upload-form").addEventListener("submit", async (e) => {
   const folderId = $("#folder-upload-folder-id").value;
   const files = Array.from($("#folder-upload-files").files || []);
   if (!files.length) {
-    showNotice("Choose at least one PDF, JPG, or PNG file.", true);
+    showNotice("Choose at least one PDF, JPG, JFIF, or PNG file.", true);
     return;
   }
   const rows = Array.from($("#folder-upload-preview-list").querySelectorAll("[data-upload-idx]"));
@@ -405,6 +405,8 @@ $("#folder-upload-form").addEventListener("submit", async (e) => {
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
+        ".jfif": "image/jpeg",
+        ".jpe": "image/jpeg",
       })[ext] || "application/octet-stream";
 
       btn.textContent = `Uploading ${i + 1} of ${files.length}...`;

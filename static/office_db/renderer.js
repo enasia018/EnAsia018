@@ -73,6 +73,8 @@ function createBrowserApi() {
       ".png": "image/png",
       ".jpg": "image/jpeg",
       ".jpeg": "image/jpeg",
+      ".jfif": "image/jpeg",
+      ".jpe": "image/jpeg",
     })[file.name.slice(file.name.lastIndexOf(".")).toLowerCase()];
     return request(`/api/members/${encodeURIComponent(memberId)}/documents`, {
       method: "POST",
@@ -344,7 +346,7 @@ function renderDetail(result) {
     $("#edit-member-button").addEventListener("click", () => openMemberForm(member));
     $("#add-payment-button").addEventListener("click", () => openPaymentForm(member.id));
     $("#add-dues-button").addEventListener("click", () => openDuesForm(member.id));
-    $("#upload-document-button").addEventListener("click", () => openDocumentUploadForm(member.id));
+    $("#upload-document-button").addEventListener("click", () => openMultipleDocumentsUploadForm(member.id));
     $("#upload-pa-button").addEventListener("click", () => openDocumentUploadForm(member.id, { document_type: "PA" }));
     $("#upload-cpc-button").addEventListener("click", () => openDocumentUploadForm(member.id, { document_type: "CPC" }));
     $("#upload-or-button").addEventListener("click", () => openDocumentUploadForm(member.id, { document_type: "OR" }));
@@ -585,7 +587,7 @@ function renderMultipleDocumentsPreview() {
   const files = Array.from($("#multiple-documents-files").files || []);
   const list = $("#multiple-documents-list");
   if (!files.length) {
-    list.innerHTML = '<p class="muted">No files selected yet. Choose one or more PDF, JPG, or PNG files above.</p>';
+    list.innerHTML = '<p class="muted">No files selected yet. Choose one or more PDF, JPG, JFIF, or PNG files above.</p>';
     return;
   }
   list.innerHTML = files.map((file, idx) => {
@@ -760,7 +762,7 @@ $("#document-upload-form").addEventListener("submit", async (event) => {
   const details = Object.fromEntries(new FormData(event.currentTarget).entries());
   const file = $("#document-upload-file").files[0];
   if (!file) {
-    showNotice("Choose a PDF, JPG, or PNG file to upload.", true);
+    showNotice("Choose a PDF, JPG, JFIF, or PNG file to upload.", true);
     return;
   }
   const result = await run(() => enasia.uploadDocument(
@@ -786,7 +788,7 @@ $("#multiple-documents-upload-form").addEventListener("submit", async (event) =>
   const memberId = $("#multiple-documents-member-id").value;
   const files = Array.from($("#multiple-documents-files").files || []);
   if (!files.length) {
-    showNotice("Choose at least one PDF, JPG, or PNG file to upload.", true);
+    showNotice("Choose at least one PDF, JPG, JFIF, or PNG file to upload.", true);
     return;
   }
   const rows = Array.from($("#multiple-documents-list").querySelectorAll("[data-multi-doc-index]"));
