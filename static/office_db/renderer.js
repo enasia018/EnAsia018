@@ -13,6 +13,7 @@ const states = {
   websiteAdminLoggedIn: false,
   role: "",
   activeMemberId: "",
+  activeDocuments: [],
   members: [],
 };
 let noticeTimer;
@@ -168,8 +169,18 @@ function createBrowserApi() {
         : payment,
     }),
     deletePayment: (id) => request(`/api/payments/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    addMonthlyDues: (due) => request("/api/monthly-dues", { method: "POST", body: due }),
-    updateMonthlyDues: (id, due) => request(`/api/monthly-dues/${encodeURIComponent(id)}`, { method: "PUT", body: due }),
+    addMonthlyDues: async (due, receiptFile = null) => request("/api/monthly-dues", {
+      method: "POST",
+      body: receiptFile
+        ? { ...due, receipt_file: await prepareUploadFile(receiptFile) }
+        : due,
+    }),
+    updateMonthlyDues: async (id, due, receiptFile = null) => request(`/api/monthly-dues/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: receiptFile
+        ? { ...due, receipt_file: await prepareUploadFile(receiptFile) }
+        : due,
+    }),
     deleteMonthlyDues: (id) => request(`/api/monthly-dues/${encodeURIComponent(id)}`, { method: "DELETE" }),
     uploadDocument,
     updateDocument: (id, details) => request(`/api/documents/${encodeURIComponent(id)}`, { method: "PUT", body: details }),
@@ -304,6 +315,7 @@ function renderMembers(members) {
 
 function renderDetail(result) {
   const { member, payments, monthlyDues, documents, totals } = result;
+  states.activeDocuments = documents || [];
   const canEdit = states.role === "Admin" || states.role === "Editor";
   const fields = [
     ["Address", member.address],
@@ -351,9 +363,12 @@ function renderDetail(result) {
     </section>
     <section class="detail-section">
       <div class="section-head"><h3>Monthly dues status</h3>${canEdit ? '<button id="add-dues-button" class="button button-secondary small-button">+ Record monthly dues</button>' : ""}</div>
-      <div class="payment-list">${monthlyDues.length ? monthlyDues.map((due) => `
-        <div class="record"><div><strong>${text(due.period)} · ${text(due.status)}</strong>${due.notes ? `<small>${text(due.notes)}</small>` : ""}</div><span class="record-amount">${money(due.amount)}</span>${canEdit ? `<div class="record-actions"><button class="button button-secondary small-button" data-monthly-dues-id="${text(due.id)}">Edit</button><button class="button button-secondary small-button" data-delete-monthly-dues-id="${text(due.id)}">Delete</button></div>` : ""}</div>
-      `).join("") : '<p class="muted">No monthly dues status recorded.</p>'}</div>
+      <div class="payment-list">${monthlyDues.length ? monthlyDues.map((due) => {
+        const meta = [due.notes, due.receipt_document_id ? `Receipt: ${due.receipt_filename || "attached"}` : ""].filter(Boolean).join(" · ");
+        return `
+          <div class="record"><div><strong>${text(due.period)} · ${text(due.status)}</strong>${meta ? `<small>${text(meta)}</small>` : ""}</div><span class="record-amount">${money(due.amount)}</span>${(due.receipt_document_id || canEdit) ? `<div class="record-actions">${due.receipt_document_id ? `<button class="button button-secondary small-button" data-due-receipt-id="${text(due.receipt_document_id)}">View receipt</button>` : `<button class="button button-secondary small-button" data-attach-due-id="${text(due.id)}">+ Receipt</button>`}${canEdit ? `<button class="button button-secondary small-button" data-monthly-dues-id="${text(due.id)}">Edit</button><button class="button button-secondary small-button" data-delete-monthly-dues-id="${text(due.id)}">Delete</button>` : ""}</div>` : ""}</div>
+        `;
+      }).join("") : '<p class="muted">No monthly dues status recorded.</p>'}</div>
     </section>
     <section class="detail-section">
       <div class="section-head"><h3>Documents</h3><div class="section-head-actions">${canEdit ? '<button id="upload-or-button" class="button button-secondary small-button">+ Upload OR</button><button id="upload-cr-button" class="button button-secondary small-button">+ Upload CR</button><button id="upload-document-button" class="button button-secondary small-button">+ Upload document</button>' : ""}<a id="go-to-documents-button" href="${apiBase}/folders?auto=1${member.batch_number ? `&batch=${encodeURIComponent(member.batch_number)}` : ""}" target="_blank" class="button button-primary small-button" style="text-decoration: none; display: inline-flex; align-items: center;">Go to Documents</a></div></div>
@@ -368,6 +383,15 @@ function renderDetail(result) {
     $("#upload-document-button").addEventListener("click", () => openMultipleDocumentsUploadForm(member.id));
     $("#upload-or-button").addEventListener("click", () => openDocumentUploadForm(member.id, { document_type: "OR" }));
     $("#upload-cr-button").addEventListener("click", () => openDocumentUploadForm(member.id, { document_type: "CR" }));
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-due-receipt-id]")) {
+    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.dueReceiptId)));
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-attach-due-id]")) {
+    button.addEventListener("click", () => {
+      const due = monthlyDues.find((entry) => entry.id === button.dataset.attachDueId);
+      if (due) openDuesForm(member.id, due, { focusReceipt: true });
+    });
   }
   for (const button of $("#detail-panel").querySelectorAll("[data-monthly-dues-id]")) {
     button.addEventListener("click", () => {
@@ -516,6 +540,22 @@ async function openMemberForm(member) {
   $("#member-dialog").showModal();
 }
 
+function populateReceiptDocumentSelect(selectEl, selectedDocId = "") {
+  if (!selectEl) return;
+  selectEl.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "— Select an existing uploaded document (optional) —";
+  selectEl.append(placeholder);
+  for (const doc of (states.activeDocuments || []).filter((d) => d.uploaded)) {
+    const option = document.createElement("option");
+    option.value = doc.id;
+    option.textContent = `${doc.document_type} — ${doc.original_filename}`;
+    selectEl.append(option);
+  }
+  selectEl.value = selectedDocId || "";
+}
+
 function openPaymentForm(memberId, payment = null, options = {}) {
   const form = $("#payment-form");
   form.reset();
@@ -536,6 +576,7 @@ function openPaymentForm(memberId, payment = null, options = {}) {
   }
   $("#payment-receipt-file").value = "";
   $("#payment-remove-receipt").checked = false;
+  populateReceiptDocumentSelect($("#payment-receipt-existing"), payment?.receipt_document_id || "");
   const currentWrap = $("#payment-receipt-current");
   const hasReceipt = Boolean(payment?.receipt_document_id);
   currentWrap.classList.toggle("hidden", !hasReceipt);
@@ -548,7 +589,7 @@ function openPaymentForm(memberId, payment = null, options = {}) {
   }
 }
 
-function openDuesForm(memberId, due = null) {
+function openDuesForm(memberId, due = null, options = {}) {
   const form = $("#dues-form");
   form.reset();
   $("#dues-member-id").value = memberId;
@@ -557,10 +598,23 @@ function openDuesForm(memberId, due = null) {
   $("#dues-submit-button").textContent = due ? "Save changes" : "Save dues status";
   for (const [key, value] of Object.entries(due || {})) {
     const input = form.elements.namedItem(key);
-    if (input) input.value = value ?? "";
+    if (input && input.type !== "file" && input.type !== "checkbox") {
+      input.value = value ?? "";
+    }
   }
+  $("#dues-receipt-file").value = "";
+  $("#dues-remove-receipt").checked = false;
+  populateReceiptDocumentSelect($("#dues-receipt-existing"), due?.receipt_document_id || "");
+  const currentWrap = $("#dues-receipt-current");
+  const hasReceipt = Boolean(due?.receipt_document_id);
+  currentWrap.classList.toggle("hidden", !hasReceipt);
+  $("#dues-receipt-filename").textContent = hasReceipt ? (due.receipt_filename || "Uploaded receipt") : "";
+  $("#dues-receipt-view-button").dataset.docId = hasReceipt ? due.receipt_document_id : "";
   if (!due) form.elements.namedItem("period").value = new Date().toISOString().slice(0, 7);
   $("#dues-dialog").showModal();
+  if (options.focusReceipt) {
+    $("#dues-receipt-file").focus();
+  }
 }
 
 function documentPayload(document) {
@@ -760,6 +814,14 @@ $("#payment-receipt-view-button").addEventListener("click", () => {
 $("#payment-receipt-file").addEventListener("change", () => {
   if ($("#payment-receipt-file").files.length) {
     $("#payment-remove-receipt").checked = false;
+    $("#payment-receipt-existing").value = "";
+  }
+});
+
+$("#payment-receipt-existing").addEventListener("change", () => {
+  if ($("#payment-receipt-existing").value) {
+    $("#payment-remove-receipt").checked = false;
+    $("#payment-receipt-file").value = "";
   }
 });
 
@@ -773,8 +835,13 @@ $("#payment-form").addEventListener("submit", async (event) => {
   const paymentId = $("#payment-id").value;
   const receiptFile = $("#payment-receipt-file").files[0] || null;
   const removeReceipt = $("#payment-remove-receipt").checked;
-  if (paymentId && removeReceipt && !receiptFile) {
+  if (receiptFile) {
+    delete fields.receipt_document_id;
+  } else if (paymentId && removeReceipt) {
+    delete fields.receipt_document_id;
     fields.remove_receipt = true;
+  } else if (!fields.receipt_document_id) {
+    delete fields.receipt_document_id;
   }
   const result = await run(() => paymentId
     ? enasia.updatePayment(paymentId, fields, receiptFile)
@@ -785,15 +852,45 @@ $("#payment-form").addEventListener("submit", async (event) => {
   await selectMember(memberId);
 });
 
+$("#dues-receipt-view-button").addEventListener("click", () => {
+  const docId = $("#dues-receipt-view-button").dataset.docId;
+  if (docId) run(() => enasia.openDocument(docId));
+});
+
+$("#dues-receipt-file").addEventListener("change", () => {
+  if ($("#dues-receipt-file").files.length) {
+    $("#dues-remove-receipt").checked = false;
+    $("#dues-receipt-existing").value = "";
+  }
+});
+
+$("#dues-receipt-existing").addEventListener("change", () => {
+  if ($("#dues-receipt-existing").value) {
+    $("#dues-remove-receipt").checked = false;
+    $("#dues-receipt-file").value = "";
+  }
+});
+
 $("#dues-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(event.currentTarget).entries());
+  delete fields.receipt_file;
   fields.member_id = $("#dues-member-id").value;
   fields.amount = Number(fields.amount || 0);
   const dueId = $("#dues-id").value;
+  const receiptFile = $("#dues-receipt-file").files[0] || null;
+  const removeReceipt = $("#dues-remove-receipt").checked;
+  if (receiptFile) {
+    delete fields.receipt_document_id;
+  } else if (dueId && removeReceipt) {
+    delete fields.receipt_document_id;
+    fields.remove_receipt = true;
+  } else if (!fields.receipt_document_id) {
+    delete fields.receipt_document_id;
+  }
   const result = await run(() => dueId
-    ? enasia.updateMonthlyDues(dueId, fields)
-    : enasia.addMonthlyDues(fields), dueId ? "Monthly dues status updated." : "Monthly dues status saved.");
+    ? enasia.updateMonthlyDues(dueId, fields, receiptFile)
+    : enasia.addMonthlyDues(fields, receiptFile), dueId ? "Monthly dues status updated." : "Monthly dues status saved.");
   if (!result) return;
   const memberId = fields.member_id;
   $("#dues-dialog").close();
