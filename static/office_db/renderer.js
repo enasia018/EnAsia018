@@ -197,6 +197,23 @@ function createBrowserApi() {
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
       return true;
     },
+    async exportCredentials(search = "") {
+      const q = (search || "").trim();
+      const response = await request(
+        `/api/export-credentials${q ? `?search=${encodeURIComponent(q)}` : ""}`,
+        { responseType: "blob" },
+      );
+      const slug = q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `Enasia-Member-Credentials${slug ? `-${slug}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      return true;
+    },
     async openDocument(id) {
       const popup = window.open("about:blank", "_blank");
       const response = await request(`/api/documents/${encodeURIComponent(id)}`, { responseType: "blob" });
@@ -269,6 +286,7 @@ function applyRolePermissions() {
   const canEdit = states.role === "Admin" || states.role === "Editor";
   show($("#new-member-button"), canEdit);
   show($("#import-button"), canEdit);
+  show($("#export-credentials-button"), canEdit);
   show($("#manage-users-button"), states.role === "Admin");
   show($("#auto-assign-codes-button"), states.role === "Admin");
 }
@@ -1025,6 +1043,17 @@ $("#import-button").addEventListener("click", async () => {
 $("#export-button").addEventListener("click", async () => {
   await run(() => enasia.exportExcel(), "Excel export downloaded.");
 });
+
+const exportCredentialsBtn = $("#export-credentials-button");
+if (exportCredentialsBtn) {
+  exportCredentialsBtn.addEventListener("click", async () => {
+    const search = $("#member-search").value.trim();
+    await run(
+      () => enasia.exportCredentials(search),
+      search ? `Credentials exported for "${search}".` : "Member credentials Excel downloaded.",
+    );
+  });
+}
 
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
