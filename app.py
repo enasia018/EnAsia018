@@ -361,9 +361,10 @@ class Member(db.Model):
     terms = db.Column(db.String(100), nullable=True)
     password_hash = db.Column(db.String(256), nullable=False)
     must_change_password = db.Column(db.Boolean, default=True, nullable=False)
+    initial_password = db.Column(db.String(64), nullable=True)
 
     def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+        self.password_hash = generate_password_hash(password, method="pbkdf2:sha256:20000")
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
@@ -620,6 +621,19 @@ with app.app_context():
                     )
         except Exception:
             pass
+    if "initial_password" not in member_columns:
+        try:
+            with db.engine.begin() as connection:
+                if db.engine.dialect.name == "postgresql":
+                    connection.execute(
+                        text("ALTER TABLE member ADD COLUMN IF NOT EXISTS initial_password VARCHAR(64)")
+                    )
+                else:
+                    connection.execute(
+                        text("ALTER TABLE member ADD COLUMN initial_password VARCHAR(64)")
+                    )
+        except Exception:
+            pass
     for col_name in ("motor_number", "chassis_number"):
         if col_name not in member_columns:
             try:
@@ -857,24 +871,12 @@ with app.app_context():
                     terms=item.get("terms") or None,
                     must_change_password=True,
                 )
-                m.set_password(DEFAULT_MEMBER_PASSWORD)
+                from office_db import generate_short_member_password as _gen_pw
+                temp_pw = _gen_pw(6)
+                m.initial_password = temp_pw
+                m.set_password(temp_pw)
                 db.session.add(m)
             db.session.commit()
-
-    # Automatically migrate any members still using the legacy 'enasia2026' default
-    # password to 'Password123' and require password change upon first login.
-    # Uses a single pre-computed hash and quick first-row check so startup is instant on Gunicorn/NeonDB.
-    try:
-        first_member = Member.query.order_by(Member.id).first()
-        if first_member and first_member.check_password("enasia2026"):
-            default_pw_hash = generate_password_hash(DEFAULT_MEMBER_PASSWORD)
-            for existing_member in Member.query.all():
-                if existing_member.check_password("enasia2026"):
-                    existing_member.password_hash = default_pw_hash
-                    existing_member.must_change_password = True
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
 
 from office_db import (
     init_office_db,
@@ -882,8 +884,10 @@ from office_db import (
     _now_iso,
     _member_batch_sort_key,
     _sync_office_member_to_portal,
+    ensure_unique_member_passwords,
     generate_next_office_member_code,
     generate_next_office_id_number,
+    generate_short_member_password,
     sync_all_office_members_to_portal,
     sync_portal_member_to_office,
 )
@@ -1603,9 +1607,6 @@ def members():
                 if om:
                     _sync_office_member_to_portal(om)
                     db.session.commit()
-            if found.check_password(DEFAULT_MEMBER_PASSWORD) or found.check_password("enasia2026"):
-                found.must_change_password = True
-                db.session.commit()
             session["member_logged_in_id"] = found.id
             member = found
         else:
@@ -1653,15 +1654,14 @@ def member_change_password():
     pw_error = None
     pw_success = None
 
-    if not new_password or len(new_password) < 6:
-        pw_error = "Please enter a new password of at least 6 characters."
+    if not new_password:
+        pw_error = "Please enter your new password."
     elif new_password != confirm_password:
         pw_error = "New password and confirmation do not match."
-    elif new_password in (DEFAULT_MEMBER_PASSWORD, "enasia2026"):
-        pw_error = f"Please choose a personal password different from the default ({DEFAULT_MEMBER_PASSWORD})."
     else:
         member.set_password(new_password)
         member.must_change_password = False
+        member.initial_password = None
         db.session.commit()
         session["member_logged_in_id"] = member.id
         pw_success = "Your password has been updated! Your account is now secured."
@@ -2108,10 +2108,10 @@ def admin_add_member():
         member_id_no = generate_next_member_id_no()
 
     full_name = request.form.get("full_name", "").strip().upper()
-    password = request.form.get("password", "").strip()
+    password = request.form.get("password", "").strip() or generate_short_member_password(6)
 
-    if not full_name or not password:
-        flash("Full name and password are required.", "error")
+    if not full_name:
+        flash("Full name is required.", "error")
         return redirect(url_for("admin_members_page"))
 
     if Member.query.filter(db.func.upper(Member.member_code) == member_code).first():
@@ -2144,6 +2144,7 @@ def admin_add_member():
         facebook_name=request.form.get("facebook_name", "").strip() or None,
         terms=request.form.get("terms", "").strip() or None,
         must_change_password=True,
+        initial_password=password,
     )
     new_member.set_password(password)
     db.session.add(new_member)
@@ -2203,6 +2204,7 @@ def admin_edit_member(member_db_id):
     new_password = request.form.get("password", "").strip()
     if new_password:
         member.set_password(new_password)
+        member.initial_password = new_password
         member.must_change_password = True
 
     sync_portal_member_to_office(member, old_code=old_code)
@@ -2222,16 +2224,13 @@ def admin_reset_member_password(member_db_id):
         flash("Member not found.", "error")
         return redirect(url_for("admin_members_page"))
 
-    new_password = request.form.get("new_password", "").strip()
-    if not new_password:
-        flash("Password cannot be empty.", "error")
-        return redirect(url_for("admin_members_page", selected_id=member.id))
-
+    new_password = request.form.get("new_password", "").strip() or generate_short_member_password(6)
     member.set_password(new_password)
+    member.initial_password = new_password
     member.must_change_password = True
     db.session.commit()
     flash(
-        f"Password for {member.full_name} ({member.member_code}) has been reset. They will be prompted to change it upon first login.",
+        f"Password for {member.full_name} ({member.member_code}) has been reset to temporary password: {new_password}",
         "success",
     )
     return redirect(url_for("admin_members_page", selected_id=member.id))
@@ -2242,14 +2241,9 @@ def admin_reset_all_member_passwords():
     if not session.get("logged_in"):
         return redirect(url_for("admin_login"))
 
-    default_pw_hash = generate_password_hash(DEFAULT_MEMBER_PASSWORD)
-    all_members = Member.query.all()
-    for m in all_members:
-        m.password_hash = default_pw_hash
-        m.must_change_password = True
-    db.session.commit()
+    count = ensure_unique_member_passwords(force_all=True)
     flash(
-        f"Reset all {len(all_members)} member passwords to '{DEFAULT_MEMBER_PASSWORD}' (first-login password change required).",
+        f"Generated unique 6-character temporary passwords for all {count} members. Download them using Export Credentials in the Office Database.",
         "success",
     )
     return redirect(url_for("admin_members_page"))
@@ -2351,7 +2345,7 @@ def admin_import_members():
         return redirect(url_for("admin_login"))
 
     file = request.files.get("excel_file")
-    default_pw = request.form.get("default_password", DEFAULT_MEMBER_PASSWORD).strip() or DEFAULT_MEMBER_PASSWORD
+    default_pw = request.form.get("default_password", "").strip()
     if not file or not file.filename:
         flash("Please choose an Excel (.xlsx) or CSV (.csv) file to import.", "error")
         return redirect(url_for("admin_members_page"))
@@ -2404,8 +2398,14 @@ def admin_import_members():
         else:
             if not code:
                 code = generate_next_member_code()
-            target = Member(member_code=code, full_name=full_name, must_change_password=True)
-            target.set_password(get_col(r, "password") or default_pw)
+            row_pw = get_col(r, "password") or default_pw or generate_short_member_password(6)
+            target = Member(
+                member_code=code,
+                full_name=full_name,
+                must_change_password=True,
+                initial_password=row_pw,
+            )
+            target.set_password(row_pw)
             db.session.add(target)
             db.session.flush()
             added += 1
@@ -3934,4 +3934,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-04-member-portal-payments-v1a
+# Live build: 2026-12-04-unique-short-passwords-v1
