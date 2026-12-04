@@ -1777,6 +1777,90 @@ def api_user_item(user_id):
     )
 
 
+def _credentials_member_sort_key(m):
+    code = (getattr(m, "member_code", "") or "").strip()
+    match = re.search(r"(\d+)$", code)
+    return (
+        0 if match else 1,
+        int(match.group(1)) if match else 999999999,
+        code.lower(),
+        (getattr(m, "full_name", "") or "").strip().lower(),
+    )
+
+
+def _build_credentials_workbook(search=""):
+    OfficeMember = _models["OfficeMember"]
+    wb = Workbook()
+    wb.remove(wb.active)
+    wb.properties.creator = "Enasia Transport"
+    wb.properties.title = "Enasia Member Portal Credentials"
+    wb.properties.subject = "Enasia Transport member portal login credentials"
+
+    ws = wb.create_sheet(title="Member Credentials")
+    ws.freeze_panes = "A2"
+    headers = [
+        "Name",
+        "Member code",
+        "Password",
+        "Website",
+        "How to",
+        "Note:",
+        "Copy-Paste Message",
+    ]
+    widths = [34, 16, 15, 22, 22, 44, 62]
+    ws.append(headers)
+    ws.row_dimensions[1].height = 30
+
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(
+        start_color="174A63", end_color="174A63", fill_type="solid"
+    )
+    header_alignment = Alignment(vertical="center", wrap_text=True)
+    body_alignment = Alignment(vertical="center", wrap_text=True)
+
+    for idx, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(idx)].width = width
+        cell = ws.cell(row=1, column=idx)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
+
+    members = sorted(OfficeMember.query.all(), key=_credentials_member_sort_key)
+    if search:
+        members = [m for m in members if _member_matches_search(m, search)]
+
+    for row_idx, m in enumerate(members, start=2):
+        name = (m.full_name or "").strip()
+        code = (m.member_code or "").strip()
+        msg = (
+            f"Hi {name}, here is your EnAsia Member Portal login:\n"
+            f"Website: enasiatransport.com (click Members Portal)\n"
+            f"Member Code: {code}\n"
+            f"Password: Password123\n"
+            f"Note: Kindly change your password upon first log in."
+        )
+        ws.append(
+            [
+                name,
+                code,
+                "Password123",
+                "enasiatransport.com",
+                "click members portal",
+                "kindly change your password upon first log in",
+                msg,
+            ]
+        )
+        ws.row_dimensions[row_idx].height = 78
+        for col_idx in range(1, len(headers) + 1):
+            ws.cell(row=row_idx, column=col_idx).alignment = body_alignment
+
+    out = BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out.getvalue()
+
+
 @office_db_bp.route("/api/export", methods=["GET"])
 def api_export():
     _require_auth(require_write=False)
@@ -1788,6 +1872,30 @@ def api_export():
             "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "Content-Length": str(len(xlsx_bytes)),
             "Content-Disposition": "attachment; filename*=UTF-8''Enasia-Member-Database.xlsx",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@office_db_bp.route("/api/export-credentials", methods=["GET"])
+def api_export_credentials():
+    _require_auth(require_write=True)
+    search = (request.args.get("search") or "").strip()
+    xlsx_bytes = _build_credentials_workbook(search=search)
+    slug = re.sub(r"[^a-z0-9]+", "-", search.lower()).strip("-")[:30] if search else ""
+    filename = (
+        f"Enasia-Member-Credentials-{slug}.xlsx"
+        if slug
+        else "Enasia-Member-Credentials.xlsx"
+    )
+    return Response(
+        xlsx_bytes,
+        status=200,
+        headers={
+            "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Length": str(len(xlsx_bytes)),
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -3249,4 +3357,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-04-receipt-linking-v2a
+# Live build: 2026-12-04-export-credentials-v1
