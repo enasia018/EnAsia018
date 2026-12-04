@@ -1464,7 +1464,13 @@ def _serialize_member_full(m):
     return data
 
 
-def _serialize_payment(p):
+def _serialize_payment(p, docs_by_id=None):
+    receipt_doc = None
+    doc_id = getattr(p, "receipt_document_id", None)
+    if doc_id and docs_by_id:
+        candidate = docs_by_id.get(doc_id)
+        if candidate and (candidate.file_data or candidate.stored_filename):
+            receipt_doc = candidate
     return {
         "id": p.id,
         "member_id": p.member_id,
@@ -1478,6 +1484,8 @@ def _serialize_payment(p):
         "balance": p.balance,
         "payment_method": p.payment_method,
         "notes": p.notes,
+        "receipt_document_id": receipt_doc.id if receipt_doc else "",
+        "receipt_filename": receipt_doc.original_filename if receipt_doc else "",
         "created_at": p.created_at,
     }
 
@@ -1927,10 +1935,11 @@ def api_member_detail(member_id):
             {"payment_type": p_type, "total": float(total or 0.0)}
             for p_type, total in totals_rows
         ]
+        docs_by_id = {doc.id: doc for doc in documents}
         return _json_response(
             {
                 "member": _serialize_member_full(member),
-                "payments": [_serialize_payment(p) for p in payments],
+                "payments": [_serialize_payment(p, docs_by_id) for p in payments],
                 "monthlyDues": [_serialize_due(d) for d in monthly_dues],
                 "documents": [_serialize_document(doc) for doc in documents],
                 "totals": totals,
@@ -1960,6 +1969,15 @@ def api_member_detail(member_id):
     return _json_response({"success": True})
 
 
+def _payment_receipt_doc_type(payment_data):
+    label = (
+        payment_data.get("payment_purpose")
+        or payment_data.get("payment_type")
+        or "Payment"
+    ).strip()
+    return f"Receipt - {label}"[:100]
+
+
 @office_db_bp.route("/api/payments", methods=["POST"])
 def api_payments_create():
     OfficeMember = _models["OfficeMember"]
@@ -1974,22 +1992,41 @@ def api_payments_create():
         raise ApiError("Member not found.", 404)
 
     payment_data = _validate_payment(body)
+    receipt_document_id = None
+    receipt_file = body.get("receipt_file")
+    if isinstance(receipt_file, dict) and receipt_file:
+        doc = _build_verified_office_document(
+            member_id,
+            {
+                **receipt_file,
+                "document_type": _payment_receipt_doc_type(payment_data),
+                "issue_date": payment_data.get("payment_date") or "",
+                "expiry_date": "",
+            },
+        )
+        _db.session.add(doc)
+        receipt_document_id = doc.id
+
     payment_id = str(uuid.uuid4())
     _db.session.add(
         OfficePayment(
             id=payment_id,
             member_id=member_id,
+            receipt_document_id=receipt_document_id,
             created_at=_now_iso(),
             **payment_data,
         )
     )
     _db.session.commit()
-    return _json_response({"id": payment_id}, 201)
+    return _json_response(
+        {"id": payment_id, "receipt_document_id": receipt_document_id or ""}, 201
+    )
 
 
 @office_db_bp.route("/api/payments/<payment_id>", methods=["PUT", "DELETE"])
 def api_payment_item(payment_id):
     OfficePayment = _models["OfficePayment"]
+    OfficeDocument = _models["OfficeDocument"]
     _require_auth(require_write=True)
     if not UUID_RE.match(payment_id):
         raise ApiError("Payment not found.", 404)
@@ -1999,18 +2036,68 @@ def api_payment_item(payment_id):
         raise ApiError("Payment not found.", 404)
 
     if request.method == "DELETE":
+        if existing.receipt_document_id:
+            other_ref = OfficePayment.query.filter(
+                OfficePayment.receipt_document_id == existing.receipt_document_id,
+                OfficePayment.id != existing.id,
+            ).first()
+            if not other_ref:
+                linked_doc = OfficeDocument.query.filter_by(
+                    id=existing.receipt_document_id,
+                    member_id=existing.member_id,
+                ).first()
+                if linked_doc:
+                    _db.session.delete(linked_doc)
         _db.session.delete(existing)
         _db.session.commit()
         return _json_response({"success": True})
 
+    body = _read_json_body()
     payment_data = _validate_payment(
-        _read_json_body(),
+        body,
         allow_legacy_monthly_dues=(existing.payment_type == "Monthly Dues"),
     )
     for k, v in payment_data.items():
         setattr(existing, k, v)
+
+    linked_doc = (
+        OfficeDocument.query.filter_by(
+            id=existing.receipt_document_id,
+            member_id=existing.member_id,
+        ).first()
+        if existing.receipt_document_id
+        else None
+    )
+    receipt_file = body.get("receipt_file")
+    if isinstance(receipt_file, dict) and receipt_file:
+        doc = _build_verified_office_document(
+            existing.member_id,
+            {
+                **receipt_file,
+                "document_type": _payment_receipt_doc_type(payment_data),
+                "issue_date": payment_data.get("payment_date") or "",
+                "expiry_date": "",
+            },
+            existing_doc=linked_doc,
+        )
+        if not linked_doc:
+            _db.session.add(doc)
+            existing.receipt_document_id = doc.id
+    elif body.get("remove_receipt"):
+        old_doc_id = existing.receipt_document_id
+        existing.receipt_document_id = None
+        if linked_doc and old_doc_id:
+            other_ref = OfficePayment.query.filter(
+                OfficePayment.receipt_document_id == old_doc_id,
+                OfficePayment.id != existing.id,
+            ).first()
+            if not other_ref:
+                _db.session.delete(linked_doc)
+
     _db.session.commit()
-    return _json_response({"success": True})
+    return _json_response(
+        {"success": True, "receipt_document_id": existing.receipt_document_id or ""}
+    )
 
 
 @office_db_bp.route("/api/monthly-dues", methods=["POST"])
@@ -2251,6 +2338,9 @@ def api_document_item(document_id):
         return _json_response({"success": True})
 
     if request.method == "DELETE":
+        _models["OfficePayment"].query.filter_by(
+            receipt_document_id=doc.id
+        ).update({"receipt_document_id": None})
         _db.session.delete(doc)
         _db.session.commit()
         return _json_response({"success": True})
@@ -2862,6 +2952,7 @@ def init_office_db(app, db, portal_member_model=None):
             balance = db.Column(db.Float, nullable=True)
             payment_method = db.Column(db.String(80), nullable=False, default="")
             notes = db.Column(db.Text, nullable=False, default="")
+            receipt_document_id = db.Column(db.String(36), nullable=True, index=True)
             created_at = db.Column(db.String(40), nullable=False)
 
         class OfficeMonthlyDue(db.Model):
@@ -2975,6 +3066,26 @@ def init_office_db(app, db, portal_member_model=None):
         except Exception:
             db.session.rollback()
         try:
+            op_columns = {
+                col["name"] for col in inspect(db.engine).get_columns("office_payments")
+            }
+            if "receipt_document_id" not in op_columns:
+                with db.engine.begin() as conn:
+                    if db.engine.dialect.name == "postgresql":
+                        conn.execute(
+                            text(
+                                "ALTER TABLE office_payments ADD COLUMN IF NOT EXISTS receipt_document_id VARCHAR(36)"
+                            )
+                        )
+                    else:
+                        conn.execute(
+                            text(
+                                "ALTER TABLE office_payments ADD COLUMN receipt_document_id VARCHAR(36)"
+                            )
+                        )
+        except Exception:
+            db.session.rollback()
+        try:
             if _models["OfficeUser"].query.count() == 0:
                 default_admin = _models["OfficeUser"](
                     id=str(uuid.uuid4()),
@@ -2999,4 +3110,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-04-motor-chassis-v2
+# Live build: 2026-12-04-payment-receipts-v1
