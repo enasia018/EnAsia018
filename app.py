@@ -10,9 +10,11 @@ import xml.etree.ElementTree as ET
 from io import BytesIO, StringIO
 from datetime import date, datetime, timedelta
 from email.message import EmailMessage
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 from flask import (
     Flask,
+    Response,
     abort,
     flash,
     jsonify,
@@ -58,7 +60,7 @@ BUSINESS_TIMEZONE = ZoneInfo("Asia/Manila")
 def add_admin_no_cache_headers(response):
     """Prevent browsers from serving stale cached admin dashboards or API responses."""
     path = request.path or ""
-    if path.startswith("/admin") or path.startswith("/api/"):
+    if path.startswith("/admin") or path.startswith("/api/") or path.startswith("/members"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -1472,6 +1474,107 @@ def parse_xlsx_rows(file_bytes):
     return rows
 
 
+def _get_portal_member_financials(member):
+    """Return strictly read-only payment and monthly dues rows (plus linked receipt IDs) for this member."""
+    empty = {
+        "payments": [],
+        "monthly_dues": [],
+        "payment_totals": {
+            "Membership Fee": 0.0,
+            "Franchise Processing Fee": 0.0,
+            "Monthly Dues": 0.0,
+            "Other Payment": 0.0,
+        },
+    }
+    if not member or not (member.member_code or "").strip():
+        return empty
+
+    OfficeMember = office_models.get("OfficeMember")
+    OfficePayment = office_models.get("OfficePayment")
+    OfficeMonthlyDue = office_models.get("OfficeMonthlyDue")
+    OfficeDocument = office_models.get("OfficeDocument")
+    if not all((OfficeMember, OfficePayment, OfficeMonthlyDue, OfficeDocument)):
+        return empty
+
+    om = OfficeMember.query.filter(
+        db.func.lower(OfficeMember.member_code) == member.member_code.strip().lower()
+    ).first()
+    if not om:
+        return empty
+
+    payments = (
+        OfficePayment.query.filter_by(member_id=om.id)
+        .order_by(OfficePayment.payment_date.desc(), OfficePayment.created_at.desc())
+        .all()
+    )
+    dues = (
+        OfficeMonthlyDue.query.filter_by(member_id=om.id)
+        .order_by(OfficeMonthlyDue.period.desc())
+        .all()
+    )
+
+    linked_ids = {
+        doc_id
+        for doc_id in (
+            [getattr(p, "receipt_document_id", None) for p in payments]
+            + [getattr(d, "receipt_document_id", None) for d in dues]
+        )
+        if doc_id
+    }
+    docs_by_id = {}
+    if linked_ids:
+        docs = OfficeDocument.query.filter(
+            OfficeDocument.member_id == om.id,
+            OfficeDocument.id.in_(linked_ids),
+        ).all()
+        docs_by_id = {doc.id: doc for doc in docs if doc.file_data}
+
+    totals = dict(empty["payment_totals"])
+    payment_items = []
+    for p in payments:
+        if p.payment_type != "Monthly Dues":
+            totals[p.payment_type] = totals.get(p.payment_type, 0.0) + float(p.amount or 0.0)
+        doc = docs_by_id.get(getattr(p, "receipt_document_id", None) or "")
+        payment_items.append(
+            {
+                "payment_date": p.payment_date or "",
+                "payment_type": p.payment_type or "",
+                "payment_purpose": p.payment_purpose or "",
+                "period_covered": p.period_covered or "",
+                "amount": float(p.amount or 0.0),
+                "receipt_number": p.receipt_number or "",
+                "voucher": p.voucher or "",
+                "balance": p.balance,
+                "payment_method": p.payment_method or "",
+                "notes": p.notes or "",
+                "receipt_document_id": doc.id if doc else "",
+                "receipt_filename": doc.original_filename if doc else "",
+            }
+        )
+
+    dues_items = []
+    for d in dues:
+        amt = float(d.amount or 0.0)
+        totals["Monthly Dues"] += amt
+        doc = docs_by_id.get(getattr(d, "receipt_document_id", None) or "")
+        dues_items.append(
+            {
+                "period": d.period or "",
+                "status": d.status or "Unpaid",
+                "amount": amt,
+                "notes": d.notes or "",
+                "receipt_document_id": doc.id if doc else "",
+                "receipt_filename": doc.original_filename if doc else "",
+            }
+        )
+
+    return {
+        "payments": payment_items,
+        "monthly_dues": dues_items,
+        "payment_totals": totals,
+    }
+
+
 @app.route("/members", methods=["GET", "POST"])
 def members():
     error = None
@@ -1521,7 +1624,15 @@ def members():
                     _sync_office_member_to_portal(om)
                     db.session.commit()
 
-    return render_template("members.html", member=member, error=error)
+    fin = _get_portal_member_financials(member)
+    return render_template(
+        "members.html",
+        member=member,
+        error=error,
+        payments=fin["payments"],
+        monthly_dues=fin["monthly_dues"],
+        payment_totals=fin["payment_totals"],
+    )
 
 
 @app.route("/members/logout")
@@ -1555,12 +1666,80 @@ def member_change_password():
         session["member_logged_in_id"] = member.id
         pw_success = "Your password has been updated! Your account is now secured."
 
+    fin = _get_portal_member_financials(member)
     return render_template(
         "members.html",
         member=member,
         error=None,
         pw_error=pw_error,
         pw_success=pw_success,
+        payments=fin["payments"],
+        monthly_dues=fin["monthly_dues"],
+        payment_totals=fin["payment_totals"],
+    )
+
+
+@app.route("/members/receipt/<doc_id>")
+def member_view_receipt(doc_id):
+    member_id = session.get("member_logged_in_id")
+    if not member_id:
+        abort(401)
+    if not re.match(r"^[0-9a-fA-F-]+$", doc_id or ""):
+        abort(404)
+
+    member = db.session.get(Member, member_id)
+    if not member:
+        session.pop("member_logged_in_id", None)
+        abort(401)
+
+    OfficeMember = office_models.get("OfficeMember")
+    OfficePayment = office_models.get("OfficePayment")
+    OfficeMonthlyDue = office_models.get("OfficeMonthlyDue")
+    OfficeDocument = office_models.get("OfficeDocument")
+    if not all((OfficeMember, OfficePayment, OfficeMonthlyDue, OfficeDocument)):
+        abort(404)
+
+    om = OfficeMember.query.filter(
+        db.func.lower(OfficeMember.member_code) == (member.member_code or "").strip().lower()
+    ).first()
+    if not om:
+        abort(404)
+
+    is_own_payment_receipt = (
+        OfficePayment.query.filter_by(
+            member_id=om.id, receipt_document_id=doc_id
+        ).first()
+        is not None
+    )
+    is_own_due_receipt = (
+        OfficeMonthlyDue.query.filter_by(
+            member_id=om.id, receipt_document_id=doc_id
+        ).first()
+        is not None
+    )
+    if not (is_own_payment_receipt or is_own_due_receipt):
+        abort(404)
+
+    doc = OfficeDocument.query.filter_by(id=doc_id, member_id=om.id).first()
+    if not doc or not doc.file_data:
+        abort(404)
+
+    safe_mime = (
+        doc.mime_type
+        if doc.mime_type in ("application/pdf", "image/jpeg", "image/png")
+        else "application/octet-stream"
+    )
+    encoded_name = quote(doc.original_filename or "payment-receipt")
+    return Response(
+        doc.file_data,
+        status=200,
+        headers={
+            "Content-Type": safe_mime,
+            "Content-Length": str(len(doc.file_data)),
+            "Content-Disposition": f"inline; filename*=UTF-8''{encoded_name}",
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -3755,4 +3934,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-11-29-p2p-seat-booking-complete
+# Live build: 2026-12-04-member-portal-payments-v1
