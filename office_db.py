@@ -1371,27 +1371,51 @@ def _build_export_workbook():
         [18, 30, 18, 30, 40, 18, 18, 36],
     )
     doc_rows = (
-        _db.session.query(OfficeDocument, OfficeMember)
+        _db.session.query(
+            OfficeMember.member_code,
+            OfficeMember.full_name,
+            OfficeMember.plate_number,
+            OfficeDocument.document_type,
+            OfficeDocument.original_filename,
+            OfficeDocument.issue_date,
+            OfficeDocument.expiry_date,
+            OfficeDocument.mime_type,
+            OfficeDocument.size_bytes,
+            OfficeDocument.stored_filename,
+            OfficeDocument.file_data.isnot(None),
+        )
         .join(OfficeMember, OfficeMember.id == OfficeDocument.member_id)
         .order_by(func.lower(OfficeMember.full_name), OfficeDocument.created_at)
         .all()
     )
-    for doc, m in doc_rows:
-        has_file = bool(doc.file_data or doc.stored_filename)
+    for (
+        member_code,
+        full_name,
+        plate_number,
+        document_type,
+        original_filename,
+        issue_date,
+        expiry_date,
+        mime_type,
+        size_bytes,
+        stored_filename,
+        has_file_data,
+    ) in doc_rows:
+        has_file = bool(has_file_data or stored_filename)
         upload_status = (
-            f"Uploaded ({doc.mime_type}, {doc.size_bytes} bytes); stored securely in database."
+            f"Uploaded ({mime_type}, {size_bytes} bytes); stored securely in database."
             if has_file
             else "Listed only; no file uploaded."
         )
         doc_sheet.append(
             [
-                m.member_code or "",
-                m.full_name or "",
-                m.plate_number or "",
-                doc.document_type or "",
-                doc.original_filename or "",
-                doc.issue_date or "",
-                doc.expiry_date or "",
+                member_code or "",
+                full_name or "",
+                plate_number or "",
+                document_type or "",
+                original_filename or "",
+                issue_date or "",
+                expiry_date or "",
                 upload_status,
             ]
         )
@@ -2936,4 +2960,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-03-remove-pa-cpc
+# Live build: 2026-12-04-fix-export-502
