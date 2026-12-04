@@ -421,7 +421,7 @@
         <div class="first-login-box" style="margin-top: 22px;">
             <div class="first-login-title">🔒 To secure your account, please change your password upon first login.</div>
             <p class="first-login-desc">
-                You are currently signed in using the temporary default password. Please create a new personal password below to secure your member account.
+                You are currently signed in using your temporary password. You may set any personal password you want below.
             </p>
             {% if pw_error %}
             <div class="alert-error">{{ pw_error }}</div>
@@ -430,12 +430,12 @@
                 <input type="hidden" name="member_db_id" value="{{ member.id }}">
                 <div class="pw-form-grid">
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="new_password">New Password (min. 6 characters)</label>
-                        <input type="password" id="new_password" name="new_password" placeholder="Enter new password" minlength="6" required autocomplete="new-password">
+                        <label for="new_password">New Password</label>
+                        <input type="password" id="new_password" name="new_password" placeholder="Enter new password" required autocomplete="new-password">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="confirm_password">Confirm New Password</label>
-                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter new password" minlength="6" required autocomplete="new-password">
+                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter new password" required autocomplete="new-password">
                     </div>
                     <button type="submit" class="btn-submit" style="width: auto; margin-top: 0; white-space: nowrap;">Update Password</button>
                 </div>
@@ -454,12 +454,12 @@
                 <input type="hidden" name="member_db_id" value="{{ member.id }}">
                 <div class="pw-form-grid">
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="opt_new_password">New Password (min. 6 characters)</label>
-                        <input type="password" id="opt_new_password" name="new_password" placeholder="Enter new password" minlength="6" required autocomplete="new-password">
+                        <label for="opt_new_password">New Password</label>
+                        <input type="password" id="opt_new_password" name="new_password" placeholder="Enter new password" required autocomplete="new-password">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="opt_confirm_password">Confirm New Password</label>
-                        <input type="password" id="opt_confirm_password" name="confirm_password" placeholder="Re-enter new password" minlength="6" required autocomplete="new-password">
+                        <input type="password" id="opt_confirm_password" name="confirm_password" placeholder="Re-enter new password" required autocomplete="new-password">
                     </div>
                     <button type="submit" class="btn-submit" style="width: auto; margin-top: 0; white-space: nowrap;">Save New Password</button>
                 </div>
