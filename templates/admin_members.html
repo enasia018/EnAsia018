@@ -399,8 +399,8 @@
             <a href="{{ url_for('admin_dashboard') }}" class="btn-outline">← Admin Dashboard</a>
             <a href="{{ url_for('members') }}" target="_blank" class="btn-outline">Public Member Portal ↗</a>
             <form method="POST" action="{{ url_for('admin_reset_all_member_passwords') }}"
-                  onsubmit="return confirm('Reset ALL member passwords to Password123 and require password change upon next login?');" style="display:inline;">
-                <button type="submit" class="btn-warn-outline" style="padding: 10px 14px; font-size: 0.85rem; border-radius: 10px;">🔑 Reset All Passwords to Password123</button>
+                  onsubmit="return confirm('Generate a fresh unique 6-character temporary password for ALL members and require password change on next login?');" style="display:inline;">
+                <button type="submit" class="btn-warn-outline" style="padding: 10px 14px; font-size: 0.85rem; border-radius: 10px;">🔑 Generate Unique Passwords for All</button>
             </form>
             <a href="{{ url_for('admin_export_members') }}" class="btn-outline">Export Excel</a>
             <button type="button" class="btn-outline" onclick="document.getElementById('importModal').style.display='flex'">Import Excel</button>
@@ -592,7 +592,7 @@
                     <span class="detail-label">Portal Password Status</span>
                     <span class="detail-value">
                         {% if selected_member.must_change_password %}
-                        <span style="color:#b45309;">Default / Temporary (First-login change required)</span>
+                        <span style="color:#b45309;">Default / Temporary (First-login change required){% if selected_member.initial_password %} · Temporary password: <code>{{ selected_member.initial_password }}</code>{% endif %}</span>
                         {% else %}
                         <span style="color:#1e7045;">Secured (Changed by member)</span>
                         {% endif %}
@@ -626,8 +626,8 @@
                         <input type="text" name="member_code" value="{{ next_code }}" required>
                     </div>
                     <div class="form-field">
-                        <label>Member Password *</label>
-                        <input type="text" name="password" value="Password123" placeholder="Assign login password" required>
+                        <label>Member Password</label>
+                        <input type="text" name="password" placeholder="Leave blank to auto-generate 6-char password" autocomplete="off">
                     </div>
                     <div class="form-field">
                         <label>Status</label>
@@ -863,8 +863,8 @@
             </p>
             <form method="POST" action="{{ url_for('admin_reset_member_password', member_db_id=selected_member.id) }}">
                 <div class="form-field">
-                    <label>New Password *</label>
-                    <input type="text" name="new_password" value="Password123" placeholder="Enter new password" required autocomplete="off">
+                    <label>New Password</label>
+                    <input type="text" name="new_password" placeholder="Leave blank to auto-generate 6-char password" autocomplete="off">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-outline" onclick="document.getElementById('resetPwModal').style.display='none'">Cancel</button>
@@ -889,9 +889,9 @@
                 </div>
                 <div class="form-field">
                     <label>Default Password for Imported Members</label>
-                    <input type="text" name="default_password" value="Password123" required>
+                    <input type="text" name="default_password" placeholder="Leave blank to auto-generate 6-char password" autocomplete="off">
                     <small style="color:#755e5e; font-size:0.76rem; display:block; margin-top:4px;">
-                        Used when a row does not have a "Password" column. You can reset individual passwords anytime.
+                        Used when a row does not have a "Password" column; if left blank, a unique 6-character password is generated per member.
                     </small>
                 </div>
                 <div class="modal-footer">
