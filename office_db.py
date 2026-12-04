@@ -1490,7 +1490,13 @@ def _serialize_payment(p, docs_by_id=None):
     }
 
 
-def _serialize_due(d):
+def _serialize_due(d, docs_by_id=None):
+    receipt_doc = None
+    doc_id = getattr(d, "receipt_document_id", None)
+    if doc_id and docs_by_id:
+        candidate = docs_by_id.get(doc_id)
+        if candidate and (candidate.file_data or candidate.stored_filename):
+            receipt_doc = candidate
     return {
         "id": d.id,
         "member_id": d.member_id,
@@ -1498,6 +1504,8 @@ def _serialize_due(d):
         "status": d.status,
         "amount": d.amount,
         "notes": d.notes,
+        "receipt_document_id": receipt_doc.id if receipt_doc else "",
+        "receipt_filename": receipt_doc.original_filename if receipt_doc else "",
         "created_at": d.created_at,
         "updated_at": d.updated_at,
     }
@@ -1940,7 +1948,7 @@ def api_member_detail(member_id):
             {
                 "member": _serialize_member_full(member),
                 "payments": [_serialize_payment(p, docs_by_id) for p in payments],
-                "monthlyDues": [_serialize_due(d) for d in monthly_dues],
+                "monthlyDues": [_serialize_due(d, docs_by_id) for d in monthly_dues],
                 "documents": [_serialize_document(doc) for doc in documents],
                 "totals": totals,
             }
@@ -1978,6 +1986,113 @@ def _payment_receipt_doc_type(payment_data):
     return f"Receipt - {label}"[:100]
 
 
+def _due_receipt_doc_type(due_data):
+    period = (due_data.get("period") or "").strip()
+    label = f"Monthly Dues {period}".strip() if period else "Monthly Dues"
+    return f"Receipt - {label}"[:100]
+
+
+def _is_auto_receipt_doc(doc):
+    return bool(doc and (doc.document_type or "").startswith("Receipt - "))
+
+
+def _doc_referenced_elsewhere(doc_id, exclude_payment_id=None, exclude_due_id=None):
+    if not doc_id:
+        return False
+    OfficePayment = _models["OfficePayment"]
+    OfficeMonthlyDue = _models["OfficeMonthlyDue"]
+    pay_q = OfficePayment.query.filter(OfficePayment.receipt_document_id == doc_id)
+    if exclude_payment_id:
+        pay_q = pay_q.filter(OfficePayment.id != exclude_payment_id)
+    if pay_q.first():
+        return True
+    due_q = OfficeMonthlyDue.query.filter(OfficeMonthlyDue.receipt_document_id == doc_id)
+    if exclude_due_id:
+        due_q = due_q.filter(OfficeMonthlyDue.id != exclude_due_id)
+    return bool(due_q.first())
+
+
+def _resolve_existing_receipt_doc(member_id, raw_doc_id):
+    if raw_doc_id in (None, ""):
+        return None
+    doc_id = _validate_text(str(raw_doc_id), "Linked receipt document", max_len=64)
+    if not doc_id:
+        return None
+    if not UUID_RE.match(doc_id):
+        raise ApiError("Selected receipt document was not found for this member.", 400)
+    OfficeDocument = _models["OfficeDocument"]
+    doc = OfficeDocument.query.filter_by(id=doc_id, member_id=member_id).first()
+    if not doc or not (doc.file_data or doc.stored_filename):
+        raise ApiError("Selected receipt document was not found or has no uploaded file.", 400)
+    return doc
+
+
+def _maybe_delete_unreferenced_auto_receipt(doc, exclude_payment_id=None, exclude_due_id=None):
+    if (
+        doc is not None
+        and _is_auto_receipt_doc(doc)
+        and not _doc_referenced_elsewhere(
+            doc.id,
+            exclude_payment_id=exclude_payment_id,
+            exclude_due_id=exclude_due_id,
+        )
+    ):
+        _db.session.delete(doc)
+
+
+def _apply_receipt_update(
+    member_id,
+    body,
+    doc_type,
+    issue_date="",
+    current_doc_id=None,
+    exclude_payment_id=None,
+    exclude_due_id=None,
+):
+    OfficeDocument = _models["OfficeDocument"]
+    linked_doc = (
+        OfficeDocument.query.filter_by(id=current_doc_id, member_id=member_id).first()
+        if current_doc_id
+        else None
+    )
+    receipt_file = body.get("receipt_file")
+    if isinstance(receipt_file, dict) and receipt_file:
+        can_replace_in_place = (
+            linked_doc is not None
+            and _is_auto_receipt_doc(linked_doc)
+            and not _doc_referenced_elsewhere(
+                linked_doc.id,
+                exclude_payment_id=exclude_payment_id,
+                exclude_due_id=exclude_due_id,
+            )
+        )
+        doc = _build_verified_office_document(
+            member_id,
+            {
+                **receipt_file,
+                "document_type": doc_type,
+                "issue_date": issue_date or "",
+                "expiry_date": "",
+            },
+            existing_doc=linked_doc if can_replace_in_place else None,
+        )
+        if not can_replace_in_place:
+            _db.session.add(doc)
+        return doc.id
+    if body.get("remove_receipt"):
+        _maybe_delete_unreferenced_auto_receipt(
+            linked_doc,
+            exclude_payment_id=exclude_payment_id,
+            exclude_due_id=exclude_due_id,
+        )
+        return None
+    raw_link = body.get("receipt_document_id")
+    if raw_link not in (None, ""):
+        target_doc = _resolve_existing_receipt_doc(member_id, raw_link)
+        return target_doc.id if target_doc else current_doc_id
+    return current_doc_id
+
+
 @office_db_bp.route("/api/payments", methods=["POST"])
 def api_payments_create():
     OfficeMember = _models["OfficeMember"]
@@ -1992,20 +2107,12 @@ def api_payments_create():
         raise ApiError("Member not found.", 404)
 
     payment_data = _validate_payment(body)
-    receipt_document_id = None
-    receipt_file = body.get("receipt_file")
-    if isinstance(receipt_file, dict) and receipt_file:
-        doc = _build_verified_office_document(
-            member_id,
-            {
-                **receipt_file,
-                "document_type": _payment_receipt_doc_type(payment_data),
-                "issue_date": payment_data.get("payment_date") or "",
-                "expiry_date": "",
-            },
-        )
-        _db.session.add(doc)
-        receipt_document_id = doc.id
+    receipt_document_id = _apply_receipt_update(
+        member_id,
+        body,
+        _payment_receipt_doc_type(payment_data),
+        issue_date=payment_data.get("payment_date") or "",
+    )
 
     payment_id = str(uuid.uuid4())
     _db.session.add(
@@ -2037,17 +2144,13 @@ def api_payment_item(payment_id):
 
     if request.method == "DELETE":
         if existing.receipt_document_id:
-            other_ref = OfficePayment.query.filter(
-                OfficePayment.receipt_document_id == existing.receipt_document_id,
-                OfficePayment.id != existing.id,
+            linked_doc = OfficeDocument.query.filter_by(
+                id=existing.receipt_document_id,
+                member_id=existing.member_id,
             ).first()
-            if not other_ref:
-                linked_doc = OfficeDocument.query.filter_by(
-                    id=existing.receipt_document_id,
-                    member_id=existing.member_id,
-                ).first()
-                if linked_doc:
-                    _db.session.delete(linked_doc)
+            _maybe_delete_unreferenced_auto_receipt(
+                linked_doc, exclude_payment_id=existing.id
+            )
         _db.session.delete(existing)
         _db.session.commit()
         return _json_response({"success": True})
@@ -2060,39 +2163,14 @@ def api_payment_item(payment_id):
     for k, v in payment_data.items():
         setattr(existing, k, v)
 
-    linked_doc = (
-        OfficeDocument.query.filter_by(
-            id=existing.receipt_document_id,
-            member_id=existing.member_id,
-        ).first()
-        if existing.receipt_document_id
-        else None
+    existing.receipt_document_id = _apply_receipt_update(
+        existing.member_id,
+        body,
+        _payment_receipt_doc_type(payment_data),
+        issue_date=payment_data.get("payment_date") or "",
+        current_doc_id=existing.receipt_document_id,
+        exclude_payment_id=existing.id,
     )
-    receipt_file = body.get("receipt_file")
-    if isinstance(receipt_file, dict) and receipt_file:
-        doc = _build_verified_office_document(
-            existing.member_id,
-            {
-                **receipt_file,
-                "document_type": _payment_receipt_doc_type(payment_data),
-                "issue_date": payment_data.get("payment_date") or "",
-                "expiry_date": "",
-            },
-            existing_doc=linked_doc,
-        )
-        if not linked_doc:
-            _db.session.add(doc)
-            existing.receipt_document_id = doc.id
-    elif body.get("remove_receipt"):
-        old_doc_id = existing.receipt_document_id
-        existing.receipt_document_id = None
-        if linked_doc and old_doc_id:
-            other_ref = OfficePayment.query.filter(
-                OfficePayment.receipt_document_id == old_doc_id,
-                OfficePayment.id != existing.id,
-            ).first()
-            if not other_ref:
-                _db.session.delete(linked_doc)
 
     _db.session.commit()
     return _json_response(
@@ -2123,26 +2201,45 @@ def api_monthly_dues_create():
         existing.amount = due_data["amount"]
         existing.notes = due_data["notes"]
         existing.updated_at = ts
+        existing.receipt_document_id = _apply_receipt_update(
+            member_id,
+            body,
+            _due_receipt_doc_type(due_data),
+            current_doc_id=existing.receipt_document_id,
+            exclude_due_id=existing.id,
+        )
+        due_id = existing.id
+        rec_doc_id = existing.receipt_document_id
     else:
+        rec_doc_id = _apply_receipt_update(
+            member_id,
+            body,
+            _due_receipt_doc_type(due_data),
+        )
+        due_id = str(uuid.uuid4())
         _db.session.add(
             OfficeMonthlyDue(
-                id=str(uuid.uuid4()),
+                id=due_id,
                 member_id=member_id,
                 period=due_data["period"],
                 status=due_data["status"],
                 amount=due_data["amount"],
                 notes=due_data["notes"],
+                receipt_document_id=rec_doc_id,
                 created_at=ts,
                 updated_at=ts,
             )
         )
     _db.session.commit()
-    return _json_response({"success": True}, 201)
+    return _json_response(
+        {"success": True, "id": due_id, "receipt_document_id": rec_doc_id or ""}, 201
+    )
 
 
 @office_db_bp.route("/api/monthly-dues/<due_id>", methods=["PUT", "DELETE"])
 def api_monthly_dues_item(due_id):
     OfficeMonthlyDue = _models["OfficeMonthlyDue"]
+    OfficeDocument = _models["OfficeDocument"]
     _require_auth(require_write=True)
     if not UUID_RE.match(due_id):
         raise ApiError("Monthly dues status not found.", 404)
@@ -2152,11 +2249,20 @@ def api_monthly_dues_item(due_id):
         raise ApiError("Monthly dues status not found.", 404)
 
     if request.method == "DELETE":
+        if existing.receipt_document_id:
+            linked_doc = OfficeDocument.query.filter_by(
+                id=existing.receipt_document_id,
+                member_id=existing.member_id,
+            ).first()
+            _maybe_delete_unreferenced_auto_receipt(
+                linked_doc, exclude_due_id=existing.id
+            )
         _db.session.delete(existing)
         _db.session.commit()
         return _json_response({"success": True})
 
-    due_data = _validate_monthly_due(_read_json_body())
+    body = _read_json_body()
+    due_data = _validate_monthly_due(body)
     conflict = OfficeMonthlyDue.query.filter(
         OfficeMonthlyDue.member_id == existing.member_id,
         OfficeMonthlyDue.period == due_data["period"],
@@ -2170,8 +2276,17 @@ def api_monthly_dues_item(due_id):
     existing.amount = due_data["amount"]
     existing.notes = due_data["notes"]
     existing.updated_at = _now_iso()
+    existing.receipt_document_id = _apply_receipt_update(
+        existing.member_id,
+        body,
+        _due_receipt_doc_type(due_data),
+        current_doc_id=existing.receipt_document_id,
+        exclude_due_id=existing.id,
+    )
     _db.session.commit()
-    return _json_response({"success": True})
+    return _json_response(
+        {"success": True, "receipt_document_id": existing.receipt_document_id or ""}
+    )
 
 
 def _build_verified_office_document(member_id, item, existing_doc=None):
@@ -2339,6 +2454,9 @@ def api_document_item(document_id):
 
     if request.method == "DELETE":
         _models["OfficePayment"].query.filter_by(
+            receipt_document_id=doc.id
+        ).update({"receipt_document_id": None})
+        _models["OfficeMonthlyDue"].query.filter_by(
             receipt_document_id=doc.id
         ).update({"receipt_document_id": None})
         _db.session.delete(doc)
@@ -2970,6 +3088,7 @@ def init_office_db(app, db, portal_member_model=None):
             status = db.Column(db.String(40), nullable=False, default="Unpaid")
             amount = db.Column(db.Float, nullable=False, default=0.0)
             notes = db.Column(db.Text, nullable=False, default="")
+            receipt_document_id = db.Column(db.String(36), nullable=True, index=True)
             created_at = db.Column(db.String(40), nullable=False)
             updated_at = db.Column(db.String(40), nullable=False)
 
@@ -3086,6 +3205,26 @@ def init_office_db(app, db, portal_member_model=None):
         except Exception:
             db.session.rollback()
         try:
+            omd_columns = {
+                col["name"] for col in inspect(db.engine).get_columns("office_monthly_dues")
+            }
+            if "receipt_document_id" not in omd_columns:
+                with db.engine.begin() as conn:
+                    if db.engine.dialect.name == "postgresql":
+                        conn.execute(
+                            text(
+                                "ALTER TABLE office_monthly_dues ADD COLUMN IF NOT EXISTS receipt_document_id VARCHAR(36)"
+                            )
+                        )
+                    else:
+                        conn.execute(
+                            text(
+                                "ALTER TABLE office_monthly_dues ADD COLUMN receipt_document_id VARCHAR(36)"
+                            )
+                        )
+        except Exception:
+            db.session.rollback()
+        try:
             if _models["OfficeUser"].query.count() == 0:
                 default_admin = _models["OfficeUser"](
                     id=str(uuid.uuid4()),
@@ -3110,4 +3249,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-04-payment-receipts-v1
+# Live build: 2026-12-04-receipt-linking-v2
