@@ -236,6 +236,132 @@
             color: #0d232a;
             font-weight: 700;
         }
+        .portal-section {
+            margin-top: 28px;
+            padding-top: 6px;
+            border-top: 1px solid #edf2f4;
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        @media (max-width: 720px) {
+            .summary-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .summary-chip {
+            background: #f8fbfc;
+            border: 1px solid #e3ecef;
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .summary-chip span {
+            font-size: 0.75rem;
+            color: #5b767e;
+            font-weight: 600;
+        }
+        .summary-chip strong {
+            font-size: 1.02rem;
+            color: #0d232a;
+            font-weight: 800;
+        }
+        .record-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .record-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 16px;
+            border: 1px solid #e3ecef;
+            border-radius: 12px;
+            background: #fbfdfe;
+        }
+        .record-main {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .record-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #0d232a;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .record-meta {
+            font-size: 0.82rem;
+            color: #5b767e;
+            line-height: 1.4;
+        }
+        .record-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .record-amount {
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #0d232a;
+            white-space: nowrap;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .status-badge.status-paid { background: #e6f4ea; color: #1b5e20; }
+        .status-badge.status-unpaid { background: #fce8e6; color: #a50e0e; }
+        .status-badge.status-partial { background: #fef3c7; color: #92400e; }
+        .status-badge.status-waived { background: #e0f2fe; color: #075985; }
+        .btn-receipt {
+            display: inline-block;
+            background: #ffffff;
+            color: #0f4c5c;
+            border: 1px solid #b8cdd4;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .btn-receipt:hover {
+            background: #eef4f6;
+            border-color: #0f4c5c;
+        }
+        .empty-note {
+            color: #5b767e;
+            font-size: 0.92rem;
+            margin: 6px 0 0;
+        }
+        @media (max-width: 640px) {
+            .record-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .record-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
     </style>
 </head>
 <body>
@@ -271,7 +397,7 @@
     </div>
 
     {% else %}
-    <!-- MEMBER PROFILE VIEW (Screenshot #1 layout, read-only, no payments section) -->
+    <!-- MEMBER PROFILE VIEW (read-only details, own payments, and own payment receipts only) -->
     <div class="profile-card">
         <div class="profile-header">
             <div>
@@ -437,6 +563,75 @@
                 <span class="detail-label">Terms</span>
                 <span class="detail-value">{{ member.terms or '—' }}</span>
             </div>
+        </div>
+
+        {% set portal_payments = payments | default([], true) %}
+        {% set portal_dues = monthly_dues | default([], true) %}
+        {% set totals = payment_totals | default({}, true) %}
+
+        <div class="portal-section">
+            <h2 class="section-heading">Payments and fees</h2>
+            <div class="summary-grid">
+                {% for label in ['Membership Fee', 'Franchise Processing Fee', 'Monthly Dues', 'Other Payment'] %}
+                <div class="summary-chip">
+                    <span>{{ label }}</span>
+                    <strong>₱{{ "{:,.2f}".format(totals.get(label, 0.0) | float) }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+            {% if portal_payments %}
+            <div class="record-list">
+                {% for p in portal_payments %}
+                <div class="record-item">
+                    <div class="record-main">
+                        <div class="record-title">
+                            <span>{{ p.payment_type }}{% if p.payment_purpose %} · {{ p.payment_purpose }}{% endif %}{% if p.period_covered %} · {{ p.period_covered }}{% endif %}</span>
+                        </div>
+                        <div class="record-meta">
+                            {{ p.payment_date or 'Date not recorded' }}{% if p.receipt_number %} · AR {{ p.receipt_number }}{% endif %}{% if p.voucher %} · Voucher {{ p.voucher }}{% endif %}{% if p.balance is not none %} · Balance ₱{{ "{:,.2f}".format(p.balance | float) }}{% endif %}{% if p.payment_method %} · {{ p.payment_method }}{% endif %}{% if p.notes %} · {{ p.notes }}{% endif %}
+                        </div>
+                    </div>
+                    <div class="record-right">
+                        <span class="record-amount">₱{{ "{:,.2f}".format(p.amount | float) }}</span>
+                        {% if p.receipt_document_id %}
+                        <a class="btn-receipt" href="{{ url_for('member_view_receipt', doc_id=p.receipt_document_id) }}" target="_blank" rel="noopener">View receipt</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-note">No payments recorded yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="portal-section">
+            <h2 class="section-heading">Monthly dues status</h2>
+            {% if portal_dues %}
+            <div class="record-list">
+                {% for d in portal_dues %}
+                <div class="record-item">
+                    <div class="record-main">
+                        <div class="record-title">
+                            <span>{{ d.period }}</span>
+                            <span class="status-badge status-{{ (d.status or 'unpaid') | lower }}">{{ d.status }}</span>
+                        </div>
+                        {% if d.notes %}
+                        <div class="record-meta">{{ d.notes }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="record-right">
+                        <span class="record-amount">₱{{ "{:,.2f}".format(d.amount | float) }}</span>
+                        {% if d.receipt_document_id %}
+                        <a class="btn-receipt" href="{{ url_for('member_view_receipt', doc_id=d.receipt_document_id) }}" target="_blank" rel="noopener">View receipt</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-note">No monthly dues status recorded yet.</p>
+            {% endif %}
         </div>
     </div>
     {% endif %}
