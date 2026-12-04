@@ -130,6 +130,58 @@ _models = {}
 _portal_member_model = None
 _login_attempts = {}
 
+MEMBER_PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+MEMBER_PASSWORD_HASH_METHOD = "pbkdf2:sha256:20000"
+
+
+def generate_short_member_password(length=6, exclude=None):
+    """Return a short, easy-to-type random password (no confusing 0/O/1/I/L)."""
+    exclude = exclude or set()
+    for _ in range(100):
+        pw = "".join(secrets.choice(MEMBER_PASSWORD_ALPHABET) for _ in range(length))
+        if pw not in exclude:
+            return pw
+    return "".join(secrets.choice(MEMBER_PASSWORD_ALPHABET) for _ in range(length + 2))
+
+
+def ensure_unique_member_passwords(force_all=False):
+    """Upgrade default/un-changed portal accounts to a unique 6-char temporary password.
+
+    Preserves personal passwords already changed by members (must_change_password=False)
+    unless force_all=True. Uses pbkdf2:sha256:20000 so 277 accounts finish in ~4.5 seconds.
+    """
+    if _portal_member_model is None:
+        return 0
+    PortalMember = _portal_member_model
+    all_members = PortalMember.query.all()
+    if not all_members:
+        return 0
+
+    used = {
+        (pm.initial_password or "").strip()
+        for pm in all_members
+        if getattr(pm, "initial_password", None)
+    }
+
+    updated = 0
+    for pm in all_members:
+        existing_init = (getattr(pm, "initial_password", None) or "").strip()
+        if not force_all:
+            if existing_init or not getattr(pm, "must_change_password", True):
+                continue
+        pw = generate_short_member_password(6, exclude=used)
+        used.add(pw)
+        pm.password_hash = generate_password_hash(
+            pw, method=MEMBER_PASSWORD_HASH_METHOD
+        )
+        pm.initial_password = pw
+        pm.must_change_password = True
+        updated += 1
+
+    if updated:
+        _db.session.commit()
+    return updated
+
 
 def _member_batch_sort_key(member):
     """Sort members naturally from BATCH 1 -> BATCH 1 ADD -> BATCH 2 -> ... -> Last Batch -> blank."""
@@ -245,7 +297,6 @@ def assign_sequential_member_codes_by_batch(force=False):
 
     # Phase 2: Assign sequential EA0001+ and 2023-0001+ starting from Batch 1
     ts = _now_iso()
-    default_pw_hash = generate_password_hash("Password123")
     seq = 0
     for om, pm in office_pairs:
         seq += 1
@@ -261,13 +312,11 @@ def assign_sequential_member_codes_by_batch(force=False):
                 pm.member_id_no = new_id
                 _sync_office_member_to_portal(
                     om,
-                    default_pw_hash=default_pw_hash,
                     portal_by_code={new_code.lower(): pm},
                 )
             else:
                 _sync_office_member_to_portal(
                     om,
-                    default_pw_hash=default_pw_hash,
                     portal_by_code={},
                 )
 
@@ -322,15 +371,16 @@ def _sync_office_member_to_portal(office_member, old_code=None, default_pw_hash=
     due_day_str = str(office_member.due_day) if office_member.due_day is not None else None
 
     if portal_member is None:
+        pw = generate_short_member_password(6)
         portal_member = PortalMember(
             member_code=code,
             full_name=(office_member.full_name or "").strip() or code,
             must_change_password=True,
+            initial_password=pw,
         )
-        if default_pw_hash:
-            portal_member.password_hash = default_pw_hash
-        else:
-            portal_member.set_password("Password123")
+        portal_member.password_hash = generate_password_hash(
+            pw, method=MEMBER_PASSWORD_HASH_METHOD
+        )
         _db.session.add(portal_member)
         if portal_by_code is not None:
             portal_by_code[code.lower()] = portal_member
@@ -373,11 +423,8 @@ def sync_all_office_members_to_portal():
         for pm in PortalMember.query.all()
         if pm.member_code
     }
-    default_pw_hash = generate_password_hash("Password123")
     for om in OfficeMember.query.all():
-        _sync_office_member_to_portal(
-            om, default_pw_hash=default_pw_hash, portal_by_code=portal_by_code
-        )
+        _sync_office_member_to_portal(om, portal_by_code=portal_by_code)
     _db.session.commit()
 
 
@@ -1072,7 +1119,6 @@ def _apply_import(imported, workbook_sha256):
                 409,
             )
 
-        default_pw_hash = generate_password_hash("Password123")
         for entry in imported["members"]:
             m_data = dict(entry["member"])
             if not m_data.get("member_code"):
@@ -1111,7 +1157,7 @@ def _apply_import(imported, workbook_sha256):
                 target_om = OfficeMember(**kwargs)
                 _db.session.add(target_om)
                 _db.session.flush()
-            _sync_office_member_to_portal(target_om, default_pw_hash=default_pw_hash)
+            _sync_office_member_to_portal(target_om)
             _db.session.flush()
 
         for entry in imported["payments"]:
@@ -1790,6 +1836,16 @@ def _credentials_member_sort_key(m):
 
 def _build_credentials_workbook(search=""):
     OfficeMember = _models["OfficeMember"]
+    sync_all_office_members_to_portal()
+    ensure_unique_member_passwords(force_all=False)
+    portal_by_code = {}
+    if _portal_member_model is not None:
+        portal_by_code = {
+            (pm.member_code or "").strip().lower(): pm
+            for pm in _portal_member_model.query.all()
+            if pm.member_code
+        }
+
     wb = Workbook()
     wb.remove(wb.active)
     wb.properties.creator = "Enasia Transport"
@@ -1807,7 +1863,7 @@ def _build_credentials_workbook(search=""):
         "Note:",
         "Copy-Paste Message",
     ]
-    widths = [34, 16, 15, 22, 22, 44, 62]
+    widths = [34, 16, 22, 22, 22, 44, 62]
     ws.append(headers)
     ws.row_dimensions[1].height = 30
 
@@ -1833,18 +1889,29 @@ def _build_credentials_workbook(search=""):
     for row_idx, m in enumerate(members, start=2):
         name = (m.full_name or "").strip()
         code = (m.member_code or "").strip()
-        msg = (
-            f"Hi {name}, here is your EnAsia Member Portal login:\n"
-            f"Website: enasiatransport.com (click Members Portal)\n"
-            f"Member Code: {code}\n"
-            f"Password: Password123\n"
-            f"Note: Kindly change your password upon first log in."
-        )
+        pm = portal_by_code.get(code.lower()) if code else None
+        temp_pw = (getattr(pm, "initial_password", None) or "").strip() if pm else ""
+        if temp_pw:
+            pw_col = temp_pw
+            msg = (
+                f"Hi {name}, here is your EnAsia Member Portal login:\n"
+                f"Website: enasiatransport.com (click Members Portal)\n"
+                f"Member Code: {code}\n"
+                f"Password: {temp_pw}\n"
+                f"Note: Kindly change your password upon first log in."
+            )
+        else:
+            pw_col = "Already changed by member"
+            msg = (
+                f"Hi {name}, your EnAsia Member Portal account ({code}) already has a personal password set.\n"
+                f"Website: enasiatransport.com (click Members Portal)\n"
+                f"If you forgot it, please contact EnAsia Admin to reset it."
+            )
         ws.append(
             [
                 name,
                 code,
-                "Password123",
+                pw_col,
                 "enasiatransport.com",
                 "click members portal",
                 "kindly change your password upon first log in",
@@ -3357,4 +3424,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-04-export-credentials-v1a
+# Live build: 2026-12-04-unique-short-passwords-v1
