@@ -343,6 +343,8 @@ class Member(db.Model):
     vehicle = db.Column(db.String(100), nullable=True)
     plate_number = db.Column(db.String(50), nullable=True)
     mv_file_number = db.Column(db.String(100), nullable=True)
+    motor_number = db.Column(db.String(100), nullable=True)
+    chassis_number = db.Column(db.String(100), nullable=True)
     franchise_case = db.Column(db.String(100), nullable=True)
     batch_number = db.Column(db.String(100), nullable=True)
     franchise_start_date = db.Column(db.String(50), nullable=True)
@@ -481,6 +483,8 @@ def sync_local_seed_file():
                 "vehicle": m.vehicle or "",
                 "plate_number": m.plate_number or "",
                 "mv_file_number": m.mv_file_number or "",
+                "motor_number": m.motor_number or "",
+                "chassis_number": m.chassis_number or "",
                 "franchise_case": m.franchise_case or "",
                 "batch_number": m.batch_number or "",
                 "franchise_start_date": m.franchise_start_date or "",
@@ -614,6 +618,20 @@ with app.app_context():
                     )
         except Exception:
             pass
+    for col_name in ("motor_number", "chassis_number"):
+        if col_name not in member_columns:
+            try:
+                with db.engine.begin() as connection:
+                    if db.engine.dialect.name == "postgresql":
+                        connection.execute(
+                            text(f"ALTER TABLE member ADD COLUMN IF NOT EXISTS {col_name} VARCHAR(100)")
+                        )
+                    else:
+                        connection.execute(
+                            text(f"ALTER TABLE member ADD COLUMN {col_name} VARCHAR(100)")
+                        )
+            except Exception:
+                pass
 
     
     if not P2PRoute.query.first():
@@ -821,6 +839,8 @@ with app.app_context():
                     vehicle=item.get("vehicle") or None,
                     plate_number=item.get("plate_number") or None,
                     mv_file_number=item.get("mv_file_number") or None,
+                    motor_number=item.get("motor_number") or None,
+                    chassis_number=item.get("chassis_number") or None,
                     franchise_case=item.get("franchise_case") or None,
                     batch_number=item.get("batch_number") or None,
                     franchise_start_date=item.get("franchise_start_date") or None,
@@ -1930,6 +1950,8 @@ def admin_add_member():
         vehicle=request.form.get("vehicle", "").strip() or None,
         plate_number=request.form.get("plate_number", "").strip() or None,
         mv_file_number=request.form.get("mv_file_number", "").strip() or None,
+        motor_number=request.form.get("motor_number", "").strip() or None,
+        chassis_number=request.form.get("chassis_number", "").strip() or None,
         franchise_case=request.form.get("franchise_case", "").strip() or None,
         batch_number=request.form.get("batch_number", "").strip() or None,
         franchise_start_date=request.form.get("franchise_start_date", "").strip() or None,
@@ -1984,6 +2006,8 @@ def admin_edit_member(member_db_id):
     member.vehicle = request.form.get("vehicle", "").strip() or None
     member.plate_number = request.form.get("plate_number", "").strip() or None
     member.mv_file_number = request.form.get("mv_file_number", "").strip() or None
+    member.motor_number = request.form.get("motor_number", "").strip() or None
+    member.chassis_number = request.form.get("chassis_number", "").strip() or None
     member.franchise_case = request.form.get("franchise_case", "").strip() or None
     member.batch_number = request.form.get("batch_number", "").strip() or None
     member.franchise_start_date = request.form.get("franchise_start_date", "").strip() or None
@@ -2090,6 +2114,8 @@ def admin_export_members():
         "Vehicle",
         "Plate Number",
         "MV File Number",
+        "Motor Number",
+        "Chassis Number",
         "Franchise Case",
         "Batch Number",
         "Franchise Start Date",
@@ -2115,6 +2141,8 @@ def admin_export_members():
             m.vehicle or "",
             m.plate_number or "",
             m.mv_file_number or "",
+            m.motor_number or "",
+            m.chassis_number or "",
             m.franchise_case or "",
             m.batch_number or "",
             m.franchise_start_date or "",
@@ -2211,6 +2239,8 @@ def admin_import_members():
         target.vehicle = get_col(r, "vehicle", "unit_vehicle", "year_model") or target.vehicle
         target.plate_number = get_col(r, "plate_number", "plate") or target.plate_number
         target.mv_file_number = get_col(r, "mv_file_number", "mv_file") or target.mv_file_number
+        target.motor_number = get_col(r, "motor_number", "motor_no", "engine_number", "engine_no") or target.motor_number
+        target.chassis_number = get_col(r, "chassis_number", "chassis_no", "vin") or target.chassis_number
         target.franchise_case = get_col(r, "franchise_case", "case", "case_number") or target.franchise_case
         target.batch_number = get_col(r, "batch_number", "batch") or target.batch_number
         target.franchise_start_date = get_col(r, "franchise_start_date", "start_date") or target.franchise_start_date

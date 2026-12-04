@@ -24,7 +24,7 @@ from flask import (
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
-from sqlalchemy import func, or_
+from sqlalchemy import func, inspect, or_, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 office_db_bp = Blueprint("office_db", __name__, url_prefix="/admin/database")
@@ -53,6 +53,8 @@ MEMBER_FIELDS = [
     "vehicle_year",
     "plate_number",
     "mv_file_number",
+    "motor_number",
+    "chassis_number",
     "franchise_case_number",
     "batch_number",
     "franchise_start_date",
@@ -84,6 +86,8 @@ IMPORT_MEMBER_COLUMNS = {
     "Vehicle Year": "vehicle_year",
     "Plate Number": "plate_number",
     "MV File Number": "mv_file_number",
+    "Motor Number": "motor_number",
+    "Chassis Number": "chassis_number",
     "Franchise Application Case Number": "franchise_case_number",
     "Batch Number": "batch_number",
     "Franchise Start Date": "franchise_start_date",
@@ -342,6 +346,8 @@ def _sync_office_member_to_portal(office_member, old_code=None, default_pw_hash=
         portal_member.vehicle = vehicle_str
     portal_member.plate_number = (office_member.plate_number or "").strip() or None
     portal_member.mv_file_number = (office_member.mv_file_number or "").strip() or None
+    portal_member.motor_number = (office_member.motor_number or "").strip() or None
+    portal_member.chassis_number = (office_member.chassis_number or "").strip() or None
     portal_member.franchise_case = (office_member.franchise_case_number or "").strip() or None
     portal_member.batch_number = (office_member.batch_number or "").strip() or None
     portal_member.franchise_start_date = (office_member.franchise_start_date or "").strip() or None
@@ -431,6 +437,8 @@ def sync_portal_member_to_office(portal_member, old_code=None):
         om.vehicle_model = portal_member.vehicle
     om.plate_number = portal_member.plate_number or ""
     om.mv_file_number = portal_member.mv_file_number or ""
+    om.motor_number = portal_member.motor_number or ""
+    om.chassis_number = portal_member.chassis_number or ""
     om.franchise_case_number = portal_member.franchise_case or ""
     om.batch_number = portal_member.batch_number or ""
     om.franchise_start_date = portal_member.franchise_start_date or ""
@@ -1243,6 +1251,8 @@ def _build_export_workbook():
             "Vehicle Year",
             "Plate Number",
             "MV File Number",
+            "Motor Number",
+            "Chassis Number",
             "Franchise Application Case Number",
             "Batch Number",
             "Franchise Start Date",
@@ -1259,8 +1269,8 @@ def _build_export_workbook():
             "Notes",
         ],
         [
-            18, 30, 42, 20, 25, 25, 20, 20, 16, 20, 22, 34, 18, 22, 22, 16, 18,
-            20, 20, 18, 18, 22, 22, 20, 38,
+            18, 30, 42, 20, 25, 25, 20, 20, 16, 20, 22, 22, 24, 34, 18, 22, 22, 16,
+            18, 20, 20, 18, 18, 22, 22, 20, 38,
         ],
     )
     members = OfficeMember.query.order_by(func.lower(OfficeMember.full_name)).all()
@@ -1438,6 +1448,8 @@ def _serialize_member_summary(m):
         "vehicle_model": m.vehicle_model,
         "plate_number": m.plate_number,
         "mv_file_number": m.mv_file_number,
+        "motor_number": m.motor_number,
+        "chassis_number": m.chassis_number,
         "franchise_case_number": m.franchise_case_number,
         "batch_number": m.batch_number,
         "monthly_dues_amount": m.monthly_dues_amount,
@@ -1793,6 +1805,8 @@ def _member_matches_search(m, raw_search):
         m.member_code or "",
         m.plate_number or "",
         m.mv_file_number or "",
+        m.motor_number or "",
+        m.chassis_number or "",
         m.franchise_case_number or "",
         m.batch_number or "",
         m.id_number or "",
@@ -2682,6 +2696,8 @@ def _seed_office_db_if_empty(app):
                 vehicle_year=m.get("vehicle_year") or "",
                 plate_number=m.get("plate_number") or "",
                 mv_file_number=m.get("mv_file_number") or "",
+                motor_number=m.get("motor_number") or "",
+                chassis_number=m.get("chassis_number") or "",
                 franchise_case_number=m.get("franchise_case_number") or "",
                 batch_number=m.get("batch_number") or "",
                 franchise_start_date=m.get("franchise_start_date") or "",
@@ -2808,6 +2824,8 @@ def init_office_db(app, db, portal_member_model=None):
             vehicle_year = db.Column(db.String(50), nullable=False, default="")
             plate_number = db.Column(db.String(255), nullable=False, default="", index=True)
             mv_file_number = db.Column(db.String(255), nullable=False, default="", index=True)
+            motor_number = db.Column(db.String(255), nullable=False, default="", index=True)
+            chassis_number = db.Column(db.String(255), nullable=False, default="", index=True)
             franchise_case_number = db.Column(db.String(255), nullable=False, default="", index=True)
             batch_number = db.Column(db.String(255), nullable=False, default="", index=True)
             franchise_start_date = db.Column(db.String(20), nullable=False, default="")
@@ -2936,6 +2954,27 @@ def init_office_db(app, db, portal_member_model=None):
     with app.app_context():
         db.create_all()
         try:
+            om_columns = {
+                col["name"] for col in inspect(db.engine).get_columns("office_members")
+            }
+            for col_name in ("motor_number", "chassis_number"):
+                if col_name not in om_columns:
+                    with db.engine.begin() as conn:
+                        if db.engine.dialect.name == "postgresql":
+                            conn.execute(
+                                text(
+                                    f"ALTER TABLE office_members ADD COLUMN IF NOT EXISTS {col_name} VARCHAR(255) NOT NULL DEFAULT ''"
+                                )
+                            )
+                        else:
+                            conn.execute(
+                                text(
+                                    f"ALTER TABLE office_members ADD COLUMN {col_name} VARCHAR(255) NOT NULL DEFAULT ''"
+                                )
+                            )
+        except Exception:
+            db.session.rollback()
+        try:
             if _models["OfficeUser"].query.count() == 0:
                 default_admin = _models["OfficeUser"](
                     id=str(uuid.uuid4()),
@@ -2960,4 +2999,4 @@ def init_office_db(app, db, portal_member_model=None):
             sync_all_office_members_to_portal()
         except Exception:
             db.session.rollback()
-# Live build: 2026-12-04-fix-export-502
+# Live build: 2026-12-04-motor-chassis
