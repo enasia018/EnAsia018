@@ -296,6 +296,8 @@ function renderDetail(result) {
     ["Vehicle", [member.vehicle_make, member.vehicle_model, member.vehicle_year].filter(Boolean).join(" ")],
     ["Plate number", member.plate_number],
     ["MV file number", member.mv_file_number],
+    ["Motor number", member.motor_number],
+    ["Chassis number", member.chassis_number],
     ["Franchise case", member.franchise_case_number],
     ["Batch number", member.batch_number],
     ["Franchise start date", member.franchise_start_date],
