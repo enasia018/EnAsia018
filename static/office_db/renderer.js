@@ -63,7 +63,7 @@ function createBrowserApi() {
     });
   }
 
-  async function uploadDocument(memberId, document, file) {
+  async function prepareUploadFile(file) {
     if (!(file instanceof File)) throw new Error("Choose a document file to upload.");
     if (!file.size || file.size > 20 * 1024 * 1024) {
       throw new Error("Choose a document file between 1 byte and 20 MB.");
@@ -76,13 +76,20 @@ function createBrowserApi() {
       ".jfif": "image/jpeg",
       ".jpe": "image/jpeg",
     })[file.name.slice(file.name.lastIndexOf(".")).toLowerCase()];
+    return {
+      filename: file.name,
+      mime_type: mimeType,
+      content_base64: await toBase64(file),
+    };
+  }
+
+  async function uploadDocument(memberId, document, file) {
+    const filePayload = await prepareUploadFile(file);
     return request(`/api/members/${encodeURIComponent(memberId)}/documents`, {
       method: "POST",
       body: {
         ...document,
-        filename: file.name,
-        mime_type: mimeType,
-        content_base64: await toBase64(file),
+        ...filePayload,
       },
     });
   }
@@ -148,8 +155,18 @@ function createBrowserApi() {
       method: member.id ? "PUT" : "POST",
       body: member,
     }),
-    addPayment: (payment) => request("/api/payments", { method: "POST", body: payment }),
-    updatePayment: (id, payment) => request(`/api/payments/${encodeURIComponent(id)}`, { method: "PUT", body: payment }),
+    addPayment: async (payment, receiptFile = null) => request("/api/payments", {
+      method: "POST",
+      body: receiptFile
+        ? { ...payment, receipt_file: await prepareUploadFile(receiptFile) }
+        : payment,
+    }),
+    updatePayment: async (id, payment, receiptFile = null) => request(`/api/payments/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: receiptFile
+        ? { ...payment, receipt_file: await prepareUploadFile(receiptFile) }
+        : payment,
+    }),
     deletePayment: (id) => request(`/api/payments/${encodeURIComponent(id)}`, { method: "DELETE" }),
     addMonthlyDues: (due) => request("/api/monthly-dues", { method: "POST", body: due }),
     updateMonthlyDues: (id, due) => request(`/api/monthly-dues/${encodeURIComponent(id)}`, { method: "PUT", body: due }),
@@ -329,7 +346,7 @@ function renderDetail(result) {
       <div class="section-head"><h3>Payments and fees</h3>${canEdit ? '<button id="add-payment-button" class="button button-secondary small-button">+ Record payment</button>' : ""}</div>
       <div class="summary-row">${paymentSummary}</div>
       <div class="payment-list">${payments.length ? payments.map((payment) => `
-        <div class="record"><div><strong>${text(payment.payment_type)}${payment.payment_purpose ? ` · ${text(payment.payment_purpose)}` : ""}${payment.period_covered ? ` · ${text(payment.period_covered)}` : ""}</strong><small>${text(payment.payment_date || "Date not recorded")}${payment.receipt_number ? ` · AR ${text(payment.receipt_number)}` : ""}${payment.voucher ? ` · Voucher ${text(payment.voucher)}` : ""}${payment.balance !== null && payment.balance !== undefined ? ` · Balance ${money(payment.balance)}` : ""}${payment.payment_method ? ` · ${text(payment.payment_method)}` : ""}</small></div><span class="record-amount">${money(payment.amount)}</span>${canEdit ? `<div class="record-actions"><button class="button button-secondary small-button" data-payment-id="${text(payment.id)}">Edit</button><button class="button button-secondary small-button" data-delete-payment-id="${text(payment.id)}">Delete</button></div>` : ""}</div>
+        <div class="record"><div><strong>${text(payment.payment_type)}${payment.payment_purpose ? ` · ${text(payment.payment_purpose)}` : ""}${payment.period_covered ? ` · ${text(payment.period_covered)}` : ""}</strong><small>${text(payment.payment_date || "Date not recorded")}${payment.receipt_number ? ` · AR ${text(payment.receipt_number)}` : ""}${payment.voucher ? ` · Voucher ${text(payment.voucher)}` : ""}${payment.balance !== null && payment.balance !== undefined ? ` · Balance ${money(payment.balance)}` : ""}${payment.payment_method ? ` · ${text(payment.payment_method)}` : ""}${payment.receipt_document_id ? ` · Receipt: ${text(payment.receipt_filename || "attached")}` : ""}</small></div><span class="record-amount">${money(payment.amount)}</span>${(payment.receipt_document_id || canEdit) ? `<div class="record-actions">${payment.receipt_document_id ? `<button class="button button-secondary small-button" data-payment-receipt-id="${text(payment.receipt_document_id)}">View receipt</button>` : `<button class="button button-secondary small-button" data-attach-payment-id="${text(payment.id)}">+ Receipt</button>`}${canEdit ? `<button class="button button-secondary small-button" data-payment-id="${text(payment.id)}">Edit</button><button class="button button-secondary small-button" data-delete-payment-id="${text(payment.id)}">Delete</button>` : ""}</div>` : ""}</div>
       `).join("") : '<p class="muted">No payments recorded.</p>'}</div>
     </section>
     <section class="detail-section">
@@ -364,6 +381,15 @@ function renderDetail(result) {
       if (!due || !window.confirm(`Delete the ${due.period} monthly dues status (${due.status}, ${money(due.amount)}) for ${member.full_name}? This cannot be undone.`)) return;
       const result = await run(() => enasia.deleteMonthlyDues(due.id), "Monthly dues status deleted.");
       if (result) await selectMember(member.id);
+    });
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-payment-receipt-id]")) {
+    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.paymentReceiptId)));
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-attach-payment-id]")) {
+    button.addEventListener("click", () => {
+      const payment = payments.find((entry) => entry.id === button.dataset.attachPaymentId);
+      if (payment) openPaymentForm(member.id, payment, { focusReceipt: true });
     });
   }
   for (const button of $("#detail-panel").querySelectorAll("[data-payment-id]")) {
@@ -490,7 +516,7 @@ async function openMemberForm(member) {
   $("#member-dialog").showModal();
 }
 
-function openPaymentForm(memberId, payment = null) {
+function openPaymentForm(memberId, payment = null, options = {}) {
   const form = $("#payment-form");
   form.reset();
   const paymentType = form.elements.namedItem("payment_type");
@@ -504,10 +530,22 @@ function openPaymentForm(memberId, payment = null) {
   $("#payment-submit-button").textContent = payment ? "Save changes" : "Save payment";
   for (const [key, value] of Object.entries(payment || {})) {
     const input = form.elements.namedItem(key);
-    if (input) input.value = value ?? "";
+    if (input && input.type !== "file" && input.type !== "checkbox") {
+      input.value = value ?? "";
+    }
   }
+  $("#payment-receipt-file").value = "";
+  $("#payment-remove-receipt").checked = false;
+  const currentWrap = $("#payment-receipt-current");
+  const hasReceipt = Boolean(payment?.receipt_document_id);
+  currentWrap.classList.toggle("hidden", !hasReceipt);
+  $("#payment-receipt-filename").textContent = hasReceipt ? (payment.receipt_filename || "Uploaded receipt") : "";
+  $("#payment-receipt-view-button").dataset.docId = hasReceipt ? payment.receipt_document_id : "";
   if (!payment) form.elements.namedItem("payment_date").value = new Date().toISOString().slice(0, 10);
   $("#payment-dialog").showModal();
+  if (options.focusReceipt) {
+    $("#payment-receipt-file").focus();
+  }
 }
 
 function openDuesForm(memberId, due = null) {
@@ -714,16 +752,33 @@ $("#member-form").addEventListener("submit", async (event) => {
   await selectMember(id);
 });
 
+$("#payment-receipt-view-button").addEventListener("click", () => {
+  const docId = $("#payment-receipt-view-button").dataset.docId;
+  if (docId) run(() => enasia.openDocument(docId));
+});
+
+$("#payment-receipt-file").addEventListener("change", () => {
+  if ($("#payment-receipt-file").files.length) {
+    $("#payment-remove-receipt").checked = false;
+  }
+});
+
 $("#payment-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(event.currentTarget).entries());
+  delete fields.receipt_file;
   fields.member_id = $("#payment-member-id").value;
   fields.amount = Number(fields.amount);
   if (!fields.period_covered) fields.period_covered = "";
   const paymentId = $("#payment-id").value;
+  const receiptFile = $("#payment-receipt-file").files[0] || null;
+  const removeReceipt = $("#payment-remove-receipt").checked;
+  if (paymentId && removeReceipt && !receiptFile) {
+    fields.remove_receipt = true;
+  }
   const result = await run(() => paymentId
-    ? enasia.updatePayment(paymentId, fields)
-    : enasia.addPayment(fields), paymentId ? "Payment updated." : "Payment recorded.");
+    ? enasia.updatePayment(paymentId, fields, receiptFile)
+    : enasia.addPayment(fields, receiptFile), paymentId ? "Payment updated." : "Payment recorded.");
   if (!result) return;
   const memberId = fields.member_id;
   $("#payment-dialog").close();
