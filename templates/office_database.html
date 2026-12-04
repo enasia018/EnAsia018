@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261204paymentreceipts"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261204receiptlink2"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -140,6 +140,11 @@
         <label>Receipt / proof of payment (optional PDF, JPG, PNG)
           <input id="payment-receipt-file" name="receipt_file" type="file" accept=".pdf,.jpg,.jpeg,.jfif,.jpe,.png,application/pdf,image/jpeg,image/pjpeg,image/png">
         </label>
+        <label>Or link existing uploaded document
+          <select id="payment-receipt-existing" name="receipt_document_id">
+            <option value="">— Select an existing uploaded document (optional) —</option>
+          </select>
+        </label>
         <div id="payment-receipt-current" class="muted hidden" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
           <span>Current receipt: <strong id="payment-receipt-filename"></strong></span>
           <span style="display: inline-flex; align-items: center; gap: 10px;">
@@ -162,6 +167,23 @@
         <label>Month<input name="period" type="month" required></label>
         <label>Status<select name="status"><option>Paid</option><option>Unpaid</option><option>Partial</option><option>Pending</option><option>Waived</option></select></label>
         <label>Amount due or received<input name="amount" type="number" min="0" step="0.01" value="0"></label>
+        <label>Receipt / proof of payment (optional PDF, JPG, PNG)
+          <input id="dues-receipt-file" name="receipt_file" type="file" accept=".pdf,.jpg,.jpeg,.jfif,.jpe,.png,application/pdf,image/jpeg,image/pjpeg,image/png">
+        </label>
+        <label>Or link existing uploaded document
+          <select id="dues-receipt-existing" name="receipt_document_id">
+            <option value="">— Select an existing uploaded document (optional) —</option>
+          </select>
+        </label>
+        <div id="dues-receipt-current" class="muted hidden" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <span>Current receipt: <strong id="dues-receipt-filename"></strong></span>
+          <span style="display: inline-flex; align-items: center; gap: 10px;">
+            <button id="dues-receipt-view-button" type="button" class="button button-secondary small-button">View receipt</button>
+            <label style="display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-weight: 500;">
+              <input id="dues-remove-receipt" type="checkbox" style="width: auto; min-height: auto;"> Remove receipt
+            </label>
+          </span>
+        </div>
         <label>Notes<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
         <div class="modal-actions"><button type="button" class="button button-quiet" data-close="dues-dialog">Cancel</button><button id="dues-submit-button" class="button button-primary">Save dues status</button></div>
       </form>
