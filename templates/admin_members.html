@@ -422,7 +422,7 @@
                 type="text"
                 id="memberSearch"
                 class="search-input"
-                placeholder="Name, member code, plate, MV file, case, or batch"
+                placeholder="Name, member code, plate, MV file, motor, chassis, case, or batch"
                 oninput="filterMemberRows()"
             >
             <div class="member-count-text">
@@ -443,7 +443,7 @@
                         {% for m in members %}
                         <tr class="member-row {{ 'selected' if selected_member and selected_member.id == m.id else '' }}"
                             data-batch="{{ (m.batch_number or '') | lower | trim }}"
-                            data-search="{{ (m.full_name ~ ' | ' ~ m.member_code ~ ' | ' ~ (m.member_id_no or '') ~ ' | ' ~ (m.plate_number or '') ~ ' | ' ~ (m.mv_file_number or '') ~ ' | ' ~ (m.franchise_case or '') ~ ' | ' ~ (m.batch_number or '') ~ ' | ' ~ (m.unit_name or '') ~ ' | ' ~ (m.vehicle or '')) | lower }}"
+                            data-search="{{ (m.full_name ~ ' | ' ~ m.member_code ~ ' | ' ~ (m.member_id_no or '') ~ ' | ' ~ (m.plate_number or '') ~ ' | ' ~ (m.mv_file_number or '') ~ ' | ' ~ (m.motor_number or '') ~ ' | ' ~ (m.chassis_number or '') ~ ' | ' ~ (m.franchise_case or '') ~ ' | ' ~ (m.batch_number or '') ~ ' | ' ~ (m.unit_name or '') ~ ' | ' ~ (m.vehicle or '')) | lower }}"
                             onclick="window.location.href='{{ url_for('admin_members_page', selected_id=m.id) }}'">
                             <td>
                                 <span class="m-name">{{ m.full_name }}</span>
@@ -525,6 +525,14 @@
                 <div class="detail-field">
                     <span class="detail-label">MV file number</span>
                     <span class="detail-value">{{ selected_member.mv_file_number or '—' }}</span>
+                </div>
+                <div class="detail-field">
+                    <span class="detail-label">Motor number</span>
+                    <span class="detail-value">{{ selected_member.motor_number or '—' }}</span>
+                </div>
+                <div class="detail-field">
+                    <span class="detail-label">Chassis number</span>
+                    <span class="detail-value">{{ selected_member.chassis_number or '—' }}</span>
                 </div>
                 <div class="detail-field">
                     <span class="detail-label">Franchise case</span>
@@ -657,6 +665,14 @@
                         <input type="text" name="mv_file_number">
                     </div>
                     <div class="form-field">
+                        <label>Motor number</label>
+                        <input type="text" name="motor_number">
+                    </div>
+                    <div class="form-field">
+                        <label>Chassis number</label>
+                        <input type="text" name="chassis_number">
+                    </div>
+                    <div class="form-field">
                         <label>Franchise case</label>
                         <input type="text" name="franchise_case" placeholder="e.g. 24-21644">
                     </div>
@@ -769,6 +785,14 @@
                     <div class="form-field">
                         <label>MV file number</label>
                         <input type="text" name="mv_file_number" value="{{ selected_member.mv_file_number or '' }}">
+                    </div>
+                    <div class="form-field">
+                        <label>Motor number</label>
+                        <input type="text" name="motor_number" value="{{ selected_member.motor_number or '' }}">
+                    </div>
+                    <div class="form-field">
+                        <label>Chassis number</label>
+                        <input type="text" name="chassis_number" value="{{ selected_member.chassis_number or '' }}">
                     </div>
                     <div class="form-field">
                         <label>Franchise case</label>

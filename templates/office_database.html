@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261203nopa"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261204motorchassis"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -62,7 +62,7 @@
         <div class="layout">
           <section class="card directory-card">
             <label class="search-label">Search members
-              <input id="member-search" type="search" placeholder="Name, member code, plate, MV file, case, or batch">
+              <input id="member-search" type="search" placeholder="Name, member code, plate, MV file, motor, chassis, case, or batch">
             </label>
             <p id="member-count" class="muted"></p>
             <div class="table-wrap">
@@ -100,6 +100,8 @@
           <label>Vehicle year<input name="vehicle_year" maxlength="255"></label>
           <label>Plate number<input name="plate_number" maxlength="255"></label>
           <label>MV file number<input name="mv_file_number" maxlength="255"></label>
+          <label>Motor number<input name="motor_number" maxlength="255"></label>
+          <label>Chassis number<input name="chassis_number" maxlength="255"></label>
           <label>Franchise case number<input name="franchise_case_number" maxlength="255"></label>
           <label>Batch number<input name="batch_number" maxlength="255"></label>
           <label>Franchise start date<input name="franchise_start_date" type="date"></label>
