@@ -1013,6 +1013,34 @@ def franchise_apply(option_id):
     return render_template("franchise_apply.html", success=False, option_id=option_id)
 
 
+VAN_PHOTO_RULES = [
+    ("mystique", "images/vans/mystique.jpg"),
+    ("majestic", "images/vans/majestic.jpg"),
+    ("loki", "images/vans/loki.jpg"),
+    ("commius", "images/vans/commius.jpg"),
+    ("comius", "images/vans/commius.jpg"),
+    ("grey", "images/vans/grey.jpg"),
+    ("fortune", "images/vans/fortune.jpg"),
+    ("prime", "images/vans/prime.jpg"),
+    ("trinity", "images/vans/trinity.jpg"),
+    ("phoenix", "images/vans/phoenix.jpg"),
+    ("optimus", "images/vans/optimus.jpg"),
+    ("travis", "images/vans/travis.jpg"),
+]
+
+
+def get_van_photo_path(van_name):
+    if not van_name:
+        return None
+    name_lower = van_name.strip().lower()
+    if re.search(r"\bfortuner\b", name_lower):
+        return None
+    for keyword, rel_path in VAN_PHOTO_RULES:
+        if re.search(rf"\b{re.escape(keyword)}\b", name_lower):
+            return rel_path
+    return None
+
+
 @app.route("/vans-list")
 def vans_list():
     all_vans = Van.query.all()
@@ -1056,12 +1084,33 @@ def vans_list():
         van.id: get_van_display_status(van, approved_reservations)
         for van in all_vans
     }
+    van_photos = {
+        van.id: get_van_photo_path(van.name)
+        for van in all_vans
+    }
 
     return render_template(
         "vans_list.html",
         vans=all_vans,
         reservations_by_van=reservations_by_van,
         van_statuses=van_statuses,
+        van_photos=van_photos,
+    )
+
+
+@app.route("/vans-list/<int:van_id>")
+def van_detail(van_id):
+    van = Van.query.get_or_404(van_id)
+    approved_reservations = Reservation.query.filter_by(status="Approved").order_by(
+        Reservation.pickup_date, Reservation.pickup_time
+    ).all()
+    van_status = get_van_display_status(van, approved_reservations)
+    photo_path = get_van_photo_path(van.name)
+    return render_template(
+        "van_detail.html",
+        van=van,
+        van_status=van_status,
+        photo_path=photo_path,
     )
 
 
