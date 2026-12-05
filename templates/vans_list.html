@@ -58,6 +58,31 @@
             font-size: .85rem;
             margin: 8px 0 0;
         }
+        .van-name-link {
+            color: #103a2d;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .van-name-link:hover strong {
+            color: #b58328;
+            text-decoration: underline;
+        }
+        .van-photo-hint {
+            background: #103a2d;
+            color: #fff;
+            border-radius: 999px;
+            font-size: .88rem;
+            font-weight: 700;
+            padding: 6px 14px;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .van-name-link:hover .van-photo-hint {
+            background: #b58328;
+            transform: translateY(-1px);
+        }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v=14) }}">
 </head>
@@ -71,7 +96,10 @@
             {% for van in vans %}
                 <li>
                     <div class="van-summary">
-                        <strong>{{ van.name }}</strong>
+                        <a href="{{ url_for('van_detail', van_id=van.id) }}" class="van-name-link">
+                            <strong>{{ van.name }}</strong>
+                            <span class="van-photo-hint">{% if van_photos.get(van.id) %}View photo →{% else %}View info →{% endif %}</span>
+                        </a>
                         {% if van_statuses[van.id] == 'Available' %}
                             <span style="color: #4CAF50; font-weight: bold;">Available</span>
                         {% else %}

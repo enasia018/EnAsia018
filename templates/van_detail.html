@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ van.name }} - EnAsia Transport</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v=14) }}">
+    <style>
+        .van-detail-container {
+            max-width: 720px;
+            margin: 4vh auto;
+            padding: 24px;
+            border-radius: 14px;
+            text-align: center;
+        }
+        .van-detail-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+            text-align: left;
+        }
+        .van-detail-header h2 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+        .van-status-badge {
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+        .van-status-available {
+            background: #e6f4ea;
+            color: #1e7e34;
+        }
+        .van-status-reserved {
+            background: #fdecea;
+            color: #c62828;
+        }
+        .van-photo-frame {
+            background: #0d0d0d;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 16px 0 22px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+        }
+        .van-photo-frame img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .van-no-photo-box {
+            background: #f7f8f5;
+            border: 2px dashed #c8d3cc;
+            border-radius: 14px;
+            padding: 36px 22px;
+            margin: 20px 0 24px;
+            color: #18332d;
+        }
+        .van-no-photo-icon {
+            font-size: 2.6rem;
+            margin-bottom: 10px;
+        }
+        .van-no-photo-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin: 0 0 8px;
+            color: #103a2d;
+        }
+        .van-no-photo-text {
+            font-size: 1rem;
+            margin: 0 0 20px;
+            color: #42574f;
+        }
+        .van-detail-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 18px;
+        }
+        .btn-messenger {
+            background: #0084ff !important;
+            border: 1px solid #0084ff !important;
+            border-radius: 10px !important;
+            color: #fff !important;
+            display: inline-block;
+            font-size: 0.95rem !important;
+            font-weight: 700;
+            padding: 11px 20px;
+            text-decoration: none;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .btn-messenger:hover {
+            background: #006cd1 !important;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body class="van-list-page">
+    <div class="container van-detail-container">
+        <div style="text-align: left; margin-bottom: 10px;">
+            <a href="{{ url_for('vans_list') }}" class="tour-back-link">← Back to Van List</a>
+        </div>
+
+        <div class="van-detail-header">
+            <h2>{{ van.name }}</h2>
+            {% if van_status == 'Available' %}
+                <span class="van-status-badge van-status-available">Available</span>
+            {% else %}
+                <span class="van-status-badge van-status-reserved">Reserved</span>
+            {% endif %}
+        </div>
+
+        {% if photo_path %}
+            <div class="van-photo-frame">
+                <img src="{{ url_for('static', filename=photo_path) }}" alt="{{ van.name }} photo">
+            </div>
+            <div class="van-detail-actions">
+                <a href="{{ url_for('rental') }}" class="btn-home">Book This Van</a>
+                <a href="https://m.me/enasiadz8" target="_blank" rel="noopener noreferrer" class="btn-messenger">Send Private Message</a>
+                <a href="{{ url_for('vans_list') }}" class="btn-home">← Back to Van List</a>
+            </div>
+        {% else %}
+            <div class="van-no-photo-box">
+                <div class="van-no-photo-icon">📷</div>
+                <p class="van-no-photo-title">Picture not available</p>
+                <p class="van-no-photo-text">Send private message to EnAsia for booking.</p>
+                <a href="https://m.me/enasiadz8" target="_blank" rel="noopener noreferrer" class="btn-messenger">💬 Send Private Message to EnAsia</a>
+            </div>
+            <div class="van-detail-actions">
+                <a href="{{ url_for('vans_list') }}" class="btn-home">← Back to Van List</a>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
