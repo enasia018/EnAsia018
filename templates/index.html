@@ -191,7 +191,124 @@
         }
 
 
+        .home-page .site-header {
+            min-height: 76px !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
+        }
+        .home-page .brand {
+            gap: 13px !important;
+        }
+        .home-page .brand-logo {
+            height: 56px !important;
+            width: 56px !important;
+        }
+        .home-page .brand-name {
+            font-size: 1.45rem !important;
+        }
+        .home-page .brand-tagline {
+            font-size: 0.85rem !important;
+            margin-top: 3px !important;
+        }
+        .home-page .main-nav .nav-our-vans {
+            background: #103a2d !important;
+            color: #ffffff !important;
+            font-size: 1rem !important;
+            font-weight: 750 !important;
+            padding: 11px 22px !important;
+            border-radius: 999px !important;
+            box-shadow: 0 5px 14px rgba(16, 58, 45, 0.22) !important;
+            transition: background 0.15s ease, transform 0.15s ease !important;
+        }
+        .home-page .main-nav .nav-our-vans:hover {
+            background: #0b2b21 !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+        }
+
+        /* Make the 4 bottom service buttons immediately visible and stand out */
+        .home-page .hero {
+            min-height: min(540px, calc(100svh - 175px)) !important;
+        }
+        .home-page .service-links {
+            position: relative;
+            z-index: 5;
+            margin-top: -38px !important;
+            padding: 10px 24px 40px !important;
+            gap: 18px !important;
+        }
+        .home-page .service-link {
+            background: #ffffff !important;
+            border: 2px solid #103a2d !important;
+            border-radius: 16px !important;
+            padding: 20px 18px !important;
+            box-shadow: 0 12px 28px rgba(16, 58, 45, 0.16) !important;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+        }
+        .home-page .service-link:hover {
+            background: #f2f8f5 !important;
+            border-color: #f97316 !important;
+            box-shadow: 0 16px 34px rgba(16, 58, 45, 0.24) !important;
+            transform: translateY(-4px) !important;
+        }
+        .home-page .service-number {
+            background: linear-gradient(135deg, #103a2d 0%, #1b5e49 100%) !important;
+            color: #ffffff !important;
+            flex: 0 0 46px !important;
+            height: 46px !important;
+            font-size: 0.92rem !important;
+            font-weight: 850 !important;
+            box-shadow: 0 4px 10px rgba(16, 58, 45, 0.25);
+        }
+        .home-page .service-link strong {
+            font-size: 1.08rem !important;
+            font-weight: 800 !important;
+            color: #103a2d !important;
+        }
+        .home-page .service-link small {
+            font-size: 0.85rem !important;
+            color: #465a52 !important;
+            margin-top: 3px !important;
+        }
+        .home-page .service-arrow {
+            background: #ff6b00;
+            color: #ffffff !important;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem !important;
+            font-weight: 800;
+            flex-shrink: 0;
+            transition: transform 0.18s ease, background 0.18s ease;
+        }
+        .home-page .service-link:hover .service-arrow {
+            background: #ea580c;
+            transform: translate(2px, -2px);
+        }
+
+
         @media (max-width: 768px) {
+            .home-page .brand-logo {
+                height: 48px !important;
+                width: 48px !important;
+            }
+            .home-page .brand-name {
+                font-size: 1.28rem !important;
+            }
+            .home-page .brand-tagline {
+                font-size: 0.78rem !important;
+            }
+            .home-page .main-nav .nav-our-vans {
+                font-size: 0.94rem !important;
+                padding: 9px 18px !important;
+            }
+            .home-page .service-links {
+                margin-top: 0 !important;
+                padding: 20px 16px 32px !important;
+            }
             .home-page .hero {
                 min-height: auto !important;
             }
@@ -256,12 +373,8 @@
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">
-            <a href="{{ url_for('rental') }}">Van Rental</a>
-            <a href="{{ url_for('tour_package') }}">Tour Packages</a>
-            <a href="{{ url_for('franchise') }}">Franchise</a>
-            <a href="{{ url_for('vans_list') }}">Our Vans</a>
+            <a href="{{ url_for('vans_list') }}" class="nav-our-vans">Our Vans</a>
             <a href="{{ url_for('check_status') }}">Check Status</a>
-            <a href="{{ url_for('members') }}">Members</a>
             <a href="{{ url_for('gcash_page') }}" class="nav-payment">Pay via GCash</a>
         </nav>
     </header>

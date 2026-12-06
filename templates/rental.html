@@ -109,21 +109,13 @@
             <p class="van-availability-message" role="alert">{{ reservation_error }}</p>
         {% endif %}
 
-        <label>Destination & Base Rate (first 2 days):</label>
+        <label>Destination:</label>
         <select name="destination" id="destination" required>
-            <option value="" data-rate="0">-- Select Destination --</option>
+            <option value="">-- Select Destination --</option>
             {% for rate in rates %}
-                <option value="{{ rate.destination }}" data-rate="{{ rate.rate_per_day }}">
-                    {{ rate.destination }} -
-                    {% if rate.rate_per_day == (rate.rate_per_day|int) %}
-                        ₱{{ '{:,.0f}'.format(rate.rate_per_day) }}
-                    {% else %}
-                        ₱{{ '{:,.2f}'.format(rate.rate_per_day) }}
-                    {% endif %}
-                    for first 2 days
-                </option>
+                <option value="{{ rate.destination }}">{{ rate.destination }}</option>
             {% endfor %}
-            <option value="__other__" data-rate="0">Destination is not in the list</option>
+            <option value="__other__">Destination is not in the list</option>
         </select>
 
         <div id="otherDestinationGroup" hidden>
@@ -132,7 +124,7 @@
         </div>
 
         <label>Number of Days (minimum 2):</label>
-        <input type="number" name="days" id="days" value="2" min="2" required oninput="calculateQuote(); validateVanAvailability()">
+        <input type="number" name="days" id="days" value="2" min="2" required oninput="validateVanAvailability()">
 
         <label>Pickup Date:</label>
         <input type="date" name="pickup_date" id="pickupDate" required>
@@ -149,19 +141,16 @@
         <label>Upload Payment Receipt (GCash):</label>
         <input type="file" name="receipt">
 
-        <button type="submit" id="reservationSubmit">Submit Reservation</button>
+        <button type="submit" id="reservationSubmit">Book Now</button>
     </form>
 
     <div class="quote-box">
-        <h3 id="estimatedQuote">Estimated Quote: <span id="totalQuote" style="color: #4CAF50;">₱0.00</span></h3>
-        <p class="discount-quote">The destination rate covers the first 2 days. Each additional day adds ₱3,000.</p>
-        <p id="customDestinationQuote" class="discount-quote" hidden>We’ll contact you at the cellphone number you provide after you submit your reservation.</p>
-    </div>
-
-    <div class="quote-box">
-        <h3>Need a 1-day van rental or a day tour?</h3>
-        <p>Please send us a message and include your contact number. Wait for our admin to contact you.</p>
-        <a class="btn-home" href="https://m.me/enasiadz8" target="_blank" rel="noopener noreferrer">Send a Message</a>
+        <h3>Van Rental Pricing</h3>
+        <p class="discount-quote">Click the <strong>Book Now</strong> button and we will send the exact rate to your cellphone number before approving your booking, or send us a private message on our Facebook page using the link below.</p>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px;">
+            <a class="btn-home" style="margin-top: 0; background-color: #1877f2 !important; border-color: #1877f2 !important;" href="https://www.facebook.com/enasiadz8" target="_blank" rel="noopener noreferrer">Visit Our Facebook Page</a>
+            <a class="btn-home" style="margin-top: 0;" href="https://m.me/enasiadz8" target="_blank" rel="noopener noreferrer">Send Private Message (Messenger)</a>
+        </div>
     </div>
 
     <div style="text-align: center;">
@@ -238,36 +227,6 @@
 
             otherDestinationGroup.hidden = !isCustomDestination;
             otherDestination.required = isCustomDestination;
-            calculateQuote();
-        }
-
-        function calculateQuote() {
-            const destinationSelect = document.getElementById('destination');
-            const selectedOption = destinationSelect.options[destinationSelect.selectedIndex];
-            const baseRate = parseFloat(selectedOption.getAttribute('data-rate')) || 0;
-            const days = parseInt(document.getElementById('days').value) || 0;
-            const estimatedQuote = document.getElementById('estimatedQuote');
-            const customDestinationQuote = document.getElementById('customDestinationQuote');
-
-            if (destinationSelect.value === '__other__') {
-                estimatedQuote.hidden = true;
-                customDestinationQuote.hidden = false;
-                return;
-            }
-
-            customDestinationQuote.hidden = true;
-            if (days < 2) {
-                estimatedQuote.hidden = true;
-                return;
-            }
-
-            estimatedQuote.hidden = false;
-            const total = baseRate + Math.max(days - 2, 0) * 3000;
-
-            document.getElementById('totalQuote').innerText = '₱' + total.toLocaleString('en-PH', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
         }
 
         document.getElementById('destination').addEventListener('change', handleDestinationChange);
@@ -282,7 +241,6 @@
             }
         });
         updateVanBookingSchedule();
-        calculateQuote();
     </script>
 
 </body>
