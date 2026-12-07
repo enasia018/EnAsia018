@@ -65,6 +65,7 @@ MEMBER_FIELDS = [
     "lease_status",
     "pa_status",
     "cpc_status",
+    "pami_status",
     "original_or_cr",
     "facebook_name",
     "terms",
@@ -98,6 +99,7 @@ IMPORT_MEMBER_COLUMNS = {
     "Lease Status": "lease_status",
     "PA Status": "pa_status",
     "CPC Status": "cpc_status",
+    "PAMI Status": "pami_status",
     "Original OR/CR": "original_or_cr",
     "Facebook Name": "facebook_name",
     "Terms": "terms",
@@ -615,6 +617,9 @@ def _validate_member(data):
                 f"{label} must be Yes, No, Pending, or Not recorded.", 400
             )
 
+    if not member.get("pami_status"):
+        member["pami_status"] = "N/A"
+
     return member
 
 
@@ -934,6 +939,9 @@ def _parse_workbook(raw_bytes):
                     f"Members row {row_num}: {label} must be Yes, No, Pending, or Not recorded."
                 )
 
+        pami_val = (member.get("pami_status") or "").strip() or "N/A"
+        member["pami_status"] = pami_val[:255]
+
         member["franchise_start_date"] = _parse_excel_date(
             member.get("franchise_start_date", ""),
             row_num,
@@ -1152,6 +1160,8 @@ def _apply_import(imported, workbook_sha256):
                         kwargs[field] = m_data.get(field) or "Active"
                     elif field in ("pa_status", "cpc_status"):
                         kwargs[field] = m_data.get(field) or "Not recorded"
+                    elif field == "pami_status":
+                        kwargs[field] = m_data.get(field) or "N/A"
                     else:
                         kwargs[field] = m_data.get(field, "") or ""
                 target_om = OfficeMember(**kwargs)
@@ -1309,6 +1319,7 @@ def _build_export_workbook():
             "Lease Status",
             "PA Status",
             "CPC Status",
+            "PAMI Status",
             "Original OR/CR",
             "Facebook Name",
             "Terms",
@@ -1316,7 +1327,7 @@ def _build_export_workbook():
         ],
         [
             18, 30, 42, 20, 25, 25, 20, 20, 16, 20, 22, 22, 24, 34, 18, 22, 22, 16,
-            18, 20, 20, 18, 18, 22, 22, 20, 38,
+            18, 20, 20, 18, 18, 18, 22, 22, 20, 38,
         ],
     )
     members = OfficeMember.query.order_by(func.lower(OfficeMember.full_name)).all()
@@ -2150,6 +2161,25 @@ def api_member_detail(member_id):
     _sync_office_member_to_portal(member, old_code=old_code)
     _db.session.commit()
     return _json_response({"success": True})
+
+
+@office_db_bp.route("/api/members/<member_id>/pami", methods=["PATCH"])
+def api_update_member_pami(member_id):
+    _require_auth(require_write=True)
+    if not UUID_RE.match(member_id):
+        raise ApiError("Member not found.", 404)
+    OfficeMember = _models["OfficeMember"]
+    member = _db.session.get(OfficeMember, member_id)
+    if not member:
+        raise ApiError("Member not found.", 404)
+    body = _read_json_body()
+    pami_status = _validate_text(
+        body.get("pami_status", "") or "", "PAMI", required=False, max_len=255
+    ) or "N/A"
+    member.pami_status = pami_status
+    member.updated_at = _now_iso()
+    _db.session.commit()
+    return _json_response({"success": True, "pami_status": member.pami_status})
 
 
 def _payment_receipt_doc_type(payment_data):
@@ -3091,6 +3121,7 @@ def _seed_office_db_if_empty(app):
                 lease_status=m.get("lease_status") or "",
                 pa_status=m.get("pa_status") or "Not recorded",
                 cpc_status=m.get("cpc_status") or "Not recorded",
+                pami_status=m.get("pami_status") or "N/A",
                 original_or_cr=m.get("original_or_cr") or "",
                 facebook_name=m.get("facebook_name") or "",
                 terms=m.get("terms") or "",
@@ -3219,6 +3250,7 @@ def init_office_db(app, db, portal_member_model=None):
             lease_status = db.Column(db.String(255), nullable=False, default="")
             pa_status = db.Column(db.String(40), nullable=False, default="Not recorded")
             cpc_status = db.Column(db.String(40), nullable=False, default="Not recorded")
+            pami_status = db.Column(db.String(255), nullable=False, default="N/A")
             original_or_cr = db.Column(db.String(255), nullable=False, default="")
             facebook_name = db.Column(db.String(255), nullable=False, default="")
             terms = db.Column(db.String(255), nullable=False, default="")
@@ -3342,19 +3374,23 @@ def init_office_db(app, db, portal_member_model=None):
             om_columns = {
                 col["name"] for col in inspect(db.engine).get_columns("office_members")
             }
-            for col_name in ("motor_number", "chassis_number"):
+            for col_name, col_type, col_default in (
+                ("motor_number", "VARCHAR(255)", "''"),
+                ("chassis_number", "VARCHAR(255)", "''"),
+                ("pami_status", "VARCHAR(255)", "'N/A'"),
+            ):
                 if col_name not in om_columns:
                     with db.engine.begin() as conn:
                         if db.engine.dialect.name == "postgresql":
                             conn.execute(
                                 text(
-                                    f"ALTER TABLE office_members ADD COLUMN IF NOT EXISTS {col_name} VARCHAR(255) NOT NULL DEFAULT ''"
+                                    f"ALTER TABLE office_members ADD COLUMN IF NOT EXISTS {col_name} {col_type} NOT NULL DEFAULT {col_default}"
                                 )
                             )
                         else:
                             conn.execute(
                                 text(
-                                    f"ALTER TABLE office_members ADD COLUMN {col_name} VARCHAR(255) NOT NULL DEFAULT ''"
+                                    f"ALTER TABLE office_members ADD COLUMN {col_name} {col_type} NOT NULL DEFAULT {col_default}"
                                 )
                             )
         except Exception:
