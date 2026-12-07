@@ -156,6 +156,10 @@ function createBrowserApi() {
       method: member.id ? "PUT" : "POST",
       body: member,
     }),
+    updateMemberPami: (id, pami_status) => request(`/api/members/${encodeURIComponent(id)}/pami`, {
+      method: "PATCH",
+      body: { pami_status },
+    }),
     addPayment: async (payment, receiptFile = null) => request("/api/payments", {
       method: "POST",
       body: receiptFile
@@ -354,6 +358,7 @@ function renderDetail(result) {
     ["Lease status", member.lease_status],
     ["PA status", member.pa_status],
     ["CPC status", member.cpc_status],
+    ["PAMI", member.pami_status || "N/A"],
     ["Original OR/CR", member.original_or_cr],
     ["Facebook name", member.facebook_name],
     ["Terms", member.terms],
@@ -549,6 +554,7 @@ async function openMemberForm(member) {
   }
   if (!member) {
     form.elements.namedItem("status").value = "Active";
+    if (form.elements.namedItem("pami_status")) form.elements.namedItem("pami_status").value = "N/A";
     try {
       const next = await enasia.getNextCodes();
       if (next && next.member_code) form.elements.namedItem("member_code").value = next.member_code;
