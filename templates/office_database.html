@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261204exportcreds"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261207pami4"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -113,6 +113,7 @@
           <label>Lease status<input name="lease_status" maxlength="255"></label>
           <label>PA status<select name="pa_status"><option>Not recorded</option><option>Yes</option><option>No</option><option>Pending</option></select></label>
           <label>CPC status<select name="cpc_status"><option>Not recorded</option><option>Yes</option><option>No</option><option>Pending</option></select></label>
+          <label>PAMI<select name="pami_status"><option>N/A</option><option>Available</option><option>Claimed</option></select></label>
           <label>Original OR/CR<input name="original_or_cr" maxlength="255"></label>
           <label>Facebook name<input name="facebook_name" maxlength="255"></label>
           <label>Terms<input name="terms" maxlength="255"></label>
