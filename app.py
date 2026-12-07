@@ -3983,5 +3983,5 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-06-van-photos-v1
+# Live build: 2026-12-07-pami-status-v1
 
