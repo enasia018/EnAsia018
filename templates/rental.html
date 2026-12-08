@@ -99,7 +99,7 @@
         <label>Select Van:</label>
         <select name="vans" id="vanSelect" required>
             {% for van in vans_list %}
-                <option value="{{ van.name }}" data-bookings='{{ schedules_by_van.get(van.name, []) | tojson | forceescape }}'>{{ van.name }} (Plate: {{ van.plate_number }})</option>
+                <option value="{{ van.name }}" data-bookings='{{ schedules_by_van.get(van.name, []) | tojson | forceescape }}' {% if selected_van_name and selected_van_name == van.name %}selected{% endif %}>{{ van.name }} (Plate: {{ van.plate_number }})</option>
             {% endfor %}
         </select>
         <div id="vanBookingSchedule" class="van-booking-schedule" style="color: #ffeb3b; font-weight: 600;" aria-live="polite"></div>
@@ -123,8 +123,8 @@
             <input type="text" name="other_destination" id="otherDestination" maxlength="200" placeholder="Type your destination">
         </div>
 
-        <label>Number of Days (minimum 2):</label>
-        <input type="number" name="days" id="days" value="2" min="2" required oninput="validateVanAvailability()">
+        <label>Number of Days (1 day / day tour or more):</label>
+        <input type="number" name="days" id="days" value="1" min="1" required oninput="validateVanAvailability()">
 
         <label>Pickup Date:</label>
         <input type="date" name="pickup_date" id="pickupDate" required>
@@ -201,7 +201,7 @@
 
             message.hidden = true;
             submitButton.disabled = false;
-            if (!selectedOption || !pickupDate || !Number.isInteger(days) || days < 2) {
+            if (!selectedOption || !pickupDate || !Number.isInteger(days) || days < 1) {
                 return true;
             }
 

@@ -120,7 +120,7 @@
                 <img src="{{ url_for('static', filename=photo_path) }}" alt="{{ van.name }} photo">
             </div>
             <div class="van-detail-actions">
-                <a href="{{ url_for('rental') }}" class="btn-home">Book This Van</a>
+                <a href="{{ url_for('rental', van=van.name) }}" class="btn-home">Book This Van</a>
                 <a href="https://m.me/enasiadz8" target="_blank" rel="noopener noreferrer" class="btn-messenger">Send Private Message</a>
                 <a href="{{ url_for('vans_list') }}" class="btn-home">← Back to Van List</a>
             </div>
