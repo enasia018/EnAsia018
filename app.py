@@ -3,8 +3,12 @@ import json
 import os
 import re
 import smtplib
+import statistics
+import time
+import urllib.request
 import uuid
 import zipfile
+import zlib
 import mimetypes
 import xml.etree.ElementTree as ET
 from io import BytesIO, StringIO
@@ -2515,6 +2519,144 @@ def staff_van_trip_calculator():
     return render_template("staff_van_trip_calculator.html", user=user)
 
 
+_FUEL_PRICE_CACHE = {"ts": 0.0, "data": None}
+_DOE_NCR_URL = "https://doe.gov.ph/data-and-prices/liquid-fuels/retail-pump-prices/ncr-pump-prices"
+
+
+def _fetch_doe_ncr_fuel_prices():
+    """Fetch the latest weekly NCR prevailing pump prices directly from doe.gov.ph."""
+    headers = {"User-Agent": "Mozilla/5.0 (EnAsiaFuelMonitor/1.0)"}
+    html = urllib.request.urlopen(
+        urllib.request.Request(_DOE_NCR_URL, headers=headers), timeout=12
+    ).read().decode("utf-8", "ignore")
+
+    # Inside the top year row, the first nestedListItem <ul> holds the latest month's weekly PDFs in ascending order.
+    tbl_m = re.search(r"<table[^>]*>(.*?)</table>", html, re.I | re.S)
+    scope = tbl_m.group(1) if tbl_m else html
+    first_month_m = re.search(
+        r'<li[^>]*class="nestedListItem"[^>]*>\s*<ul[^>]*>(.*?)</ul>', scope, re.I | re.S
+    )
+    pdfs = re.findall(
+        r"https?://[^\s\"'<>\\]+\.pdf[^\s\"'<>\\]*",
+        first_month_m.group(1) if first_month_m else scope,
+        re.I,
+    )
+    if not pdfs:
+        pdfs = re.findall(r"https?://[^\s\"'<>\\]+\.pdf[^\s\"'<>\\]*", html, re.I)
+    if not pdfs:
+        return None
+    pdf_url = pdfs[-1]
+
+    pdf_bytes = urllib.request.urlopen(
+        urllib.request.Request(pdf_url, headers=headers), timeout=15
+    ).read()
+    all_tokens = []
+    for raw_stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf_bytes, re.S):
+        try:
+            dec = zlib.decompress(raw_stream).decode("latin-1", "ignore")
+        except Exception:
+            continue
+        for m in re.finditer(r"\[(.*?)\]\s*TJ|\(([^()]*)\)\s*Tj", dec, re.S):
+            part = (
+                "".join(re.findall(r"\(([^()]*)\)", m.group(1)))
+                if m.group(1) is not None
+                else m.group(2)
+            )
+            part = part.strip().rstrip("\\")
+            if part:
+                all_tokens.append(part)
+
+    joined = " | ".join(all_tokens)
+    week_m = re.search(r"for the week of\s+([A-Za-z0-9,\-\s]+?)(?:\s*\||$)", joined, re.I)
+    week_str = week_m.group(1).strip() if week_m else "Latest DOE Weekly"
+
+    def _median_product(product_label):
+        vals = []
+        for idx, tok in enumerate(all_tokens):
+            if tok.upper() == product_label:
+                for j in range(idx + 1, min(idx + 35, len(all_tokens) - 2)):
+                    if all_tokens[j] == "-":
+                        lo = all_tokens[j - 1]
+                        hi = all_tokens[j + 1]
+                        nxt = all_tokens[j + 2] if j + 2 < len(all_tokens) else ""
+                        if re.match(r"^\d{2,3}\.\d{2}$", nxt):
+                            vals.append(float(nxt))
+                        elif re.match(r"^\d{2,3}\.\d{2}$", lo) and re.match(r"^\d{2,3}\.\d{2}$", hi):
+                            vals.append((float(lo) + float(hi)) / 2.0)
+                        break
+        return round(statistics.median(vals), 2) if vals else None
+
+    diesel = _median_product("DIESEL")
+    gas91 = _median_product("RON 91")
+    gas95 = _median_product("RON 95")
+    if diesel is None or gas91 is None:
+        return None
+    return {
+        "ok": True,
+        "source": "DOE Philippines (doe.gov.ph)",
+        "source_url": _DOE_NCR_URL,
+        "pdf_url": pdf_url,
+        "week": week_str,
+        "diesel": diesel,
+        "gas91": gas91,
+        "gas95": gas95 if gas95 is not None else round(gas91 + 2.0, 2),
+    }
+
+
+def _fetch_gaswatch_fallback():
+    headers = {"User-Agent": "Mozilla/5.0"}
+    txt = urllib.request.urlopen(
+        urllib.request.Request("https://gaswatchph.com/", headers=headers), timeout=10
+    ).read().decode("utf-8", "ignore")
+    m_d = re.search(r"average diesel price is[^₱]*₱\s?([0-9]+\.[0-9]+)", txt, re.I)
+    m_g = re.search(r"unleaded is[^₱]*₱\s?([0-9]+\.[0-9]+)", txt, re.I)
+    m_date = re.search(r"As of ([A-Z][a-z]+ \d{1,2}, \d{4})", txt)
+    if not (m_d and m_g):
+        return None
+    gas91 = float(m_g.group(1))
+    return {
+        "ok": True,
+        "source": "GasWatchPH (fallback)",
+        "source_url": "https://gaswatchph.com/",
+        "week": m_date.group(1) if m_date else "Latest",
+        "diesel": float(m_d.group(1)),
+        "gas91": gas91,
+        "gas95": round(gas91 + 2.0, 2),
+    }
+
+
+@app.route("/api/fuel-prices")
+def api_fuel_prices():
+    if current_portal_user() is None and not session.get("logged_in"):
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    force_refresh = request.args.get("refresh") == "1"
+    now = time.time()
+    if (
+        not force_refresh
+        and _FUEL_PRICE_CACHE["data"] is not None
+        and (now - _FUEL_PRICE_CACHE["ts"]) < 1800
+    ):
+        return jsonify(_FUEL_PRICE_CACHE["data"])
+
+    data = None
+    try:
+        data = _fetch_doe_ncr_fuel_prices()
+    except Exception:
+        data = None
+    if data is None:
+        try:
+            data = _fetch_gaswatch_fallback()
+        except Exception:
+            data = None
+    if data is not None:
+        _FUEL_PRICE_CACHE["ts"] = now
+        _FUEL_PRICE_CACHE["data"] = data
+        return jsonify(data)
+    if _FUEL_PRICE_CACHE["data"] is not None:
+        return jsonify(_FUEL_PRICE_CACHE["data"])
+    return jsonify({"ok": False, "error": "Could not fetch live fuel prices"}), 502
+
+
 @app.route("/admin/members")
 def admin_members_page():
     if not session.get("logged_in"):
@@ -4416,4 +4558,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-08-staff-portal-v1
+# Live build: 2026-12-08-doe-fuel-v1
