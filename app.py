@@ -1273,11 +1273,14 @@ def rental():
                         }
                     )
 
+    selected_van_name = (request.args.get("van") or "").strip()
+
     if request.method == "POST":
         name = request.form.get("name")
         address = request.form.get("address")
         contact = request.form.get("contact")
         vans = request.form.get("vans")
+        selected_van_name = vans or selected_van_name
         destination = request.form.get("destination", "").strip()
         if destination == "__other__":
             destination = request.form.get("other_destination", "").strip()
@@ -1294,9 +1297,9 @@ def rental():
         try:
             requested_start = datetime.strptime(pickup_date, "%Y-%m-%d").date()
             rental_days = int(days)
-            if rental_days < 2:
+            if rental_days < 1:
                 raise ValueError
-            rental_nights = rental_days - 1
+            rental_nights = max(rental_days - 1, 0)
         except (TypeError, ValueError):
             requested_start = None
             rental_days = 0
@@ -1307,7 +1310,7 @@ def rental():
             reservation_error = "That van is not currently available for booking."
         elif requested_start is None:
             reservation_error = (
-                "Enter a valid pickup date and book for at least 2 days."
+                "Enter a valid pickup date and book for at least 1 day."
             )
         elif find_reservation_conflict(vans, requested_start, rental_days):
             reservation_error = (
@@ -1323,6 +1326,7 @@ def rental():
                 rates=all_rates,
                 schedules_by_van=schedules_by_van,
                 reservation_error=reservation_error,
+                selected_van_name=selected_van_name,
             )
 
         file = request.files.get("receipt")
@@ -1366,6 +1370,7 @@ def rental():
             vans_list=available_vans,
             rates=all_rates,
             schedules_by_van=schedules_by_van,
+            selected_van_name=selected_van_name,
         )
 
     return render_template(
@@ -1374,6 +1379,7 @@ def rental():
         vans_list=available_vans,
         rates=all_rates,
         schedules_by_van=schedules_by_van,
+        selected_van_name=selected_van_name,
     )
 
 
@@ -3983,5 +3989,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-07-pami-status-v1
-
+# Live build: 2026-12-08-rental-1day-v1
