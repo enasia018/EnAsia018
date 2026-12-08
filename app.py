@@ -60,7 +60,7 @@ BUSINESS_TIMEZONE = ZoneInfo("Asia/Manila")
 def add_admin_no_cache_headers(response):
     """Prevent browsers from serving stale cached admin dashboards or API responses."""
     path = request.path or ""
-    if path.startswith("/admin") or path.startswith("/api/") or path.startswith("/members"):
+    if path.startswith("/admin") or path.startswith("/api/") or path.startswith("/members") or path.startswith("/staff"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -440,6 +440,36 @@ class VanTransaction(db.Model):
     reservation_id = db.Column(db.Integer, nullable=True)
 
 
+class StaffPortalUser(db.Model):
+    """Driver & Coordinator Portal accounts (public Sign In). Created by an Administrator."""
+    __tablename__ = "staff_portal_user"
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), unique=True, nullable=False)
+    full_name = db.Column(db.String(120), nullable=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    is_driver = db.Column(db.Boolean, nullable=False, default=False)
+    is_coordinator = db.Column(db.Boolean, nullable=False, default=False)
+    can_van_schedule = db.Column(db.Boolean, nullable=False, default=False)
+    can_tours = db.Column(db.Boolean, nullable=False, default=False)
+    can_trip_calculator = db.Column(db.Boolean, nullable=False, default=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.String(40), nullable=True)
+    last_login_at = db.Column(db.String(40), nullable=True)
+
+    @property
+    def is_admin(self):
+        return False
+
+    @property
+    def role_label(self):
+        roles = []
+        if self.is_driver:
+            roles.append("Driver")
+        if self.is_coordinator:
+            roles.append("Coordinator")
+        return " & ".join(roles) or "No role"
+
+
 def generate_next_member_code():
     try:
         return generate_next_office_member_code()
@@ -509,6 +539,13 @@ def sync_local_seed_file():
 
 with app.app_context():
     db.create_all()
+
+    # Driver & Coordinator Portal: add role columns if the table was created before roles existed.
+    _portal_cols = {c["name"] for c in inspect(db.engine).get_columns("staff_portal_user")}
+    for _col in ("is_driver", "is_coordinator"):
+        if _col not in _portal_cols:
+            with db.engine.begin() as _conn:
+                _conn.execute(text(f"ALTER TABLE staff_portal_user ADD COLUMN {_col} BOOLEAN NOT NULL DEFAULT FALSE"))
 
     # db.create_all() does not add columns to an existing table, so add the
     # document fields safely for existing SQLite and PostgreSQL databases.
@@ -896,7 +933,7 @@ init_office_db(app, db, portal_member_model=Member)
 
 ADMIN_USER = "admin"
 ADMIN_PASS = "enasia2026"
-STAFF_ROLES = ("Admin", "Editor", "View only", "P2P Admin")
+STAFF_ROLES = ("Admin", "Editor", "View only", "P2P Admin", "Tour Coordinator", "Driver")
 
 
 @app.before_request
@@ -912,6 +949,21 @@ def enforce_admin_role_permissions():
 
     role = session.get("admin_role", "Admin")
 
+    # Admin signed in through the main website Login button (/staff/sign-in):
+    # restrict to ONLY Van Schedule, Tour Package, and the Driver & Coordinator Portal (/staff).
+    if session.get("portal_only"):
+        allowed_portal_admin = (
+            path == "/admin/vans-schedule"
+            or path.startswith("/admin/van/")
+            or path == "/admin/tours"
+            or path.startswith("/admin/tour/")
+            or path.startswith("/admin/receipt/tour/")
+            or path.startswith("/admin/upload-receipt/tour/")
+        )
+        if not allowed_portal_admin:
+            return redirect(url_for("staff_portal"))
+        return None
+
     # P2P Admin (e.g. Samar Admin) can ONLY access the Point-to-Point Admin window & its actions
     if role == "P2P Admin":
         allowed_p2p = (
@@ -921,6 +973,29 @@ def enforce_admin_role_permissions():
         )
         if not allowed_p2p:
             return redirect(url_for("admin_p2p_dashboard"))
+        return None
+
+    # Tour Coordinator can ONLY access Tour Applications & approve/manage tour bookings
+    if role == "Tour Coordinator":
+        allowed_tour = (
+            path == "/admin/tours"
+            or path.startswith("/admin/tour/")
+            or path.startswith("/admin/receipt/tour/")
+            or path.startswith("/admin/upload-receipt/tour/")
+        )
+        if not allowed_tour:
+            return redirect(url_for("admin_tours_dashboard"))
+        return None
+
+    # Driver can ONLY access Van Schedule (view schedule, save/clear van trip schedule, toggle availability)
+    if role == "Driver":
+        allowed_driver = (
+            path == "/admin/vans-schedule"
+            or (path.startswith("/admin/van/") and path.endswith("/schedule"))
+            or path.startswith("/admin/van/toggle/")
+        )
+        if not allowed_driver:
+            return redirect(url_for("admin_vans_schedule"))
         return None
 
     if path.startswith("/admin/database"):
@@ -1823,6 +1898,8 @@ def admin_login():
         ).first()
 
         if user and check_password_hash(user.password_hash, password_in):
+            session.pop("portal_user_id", None)
+            session.pop("portal_only", None)
             session["logged_in"] = True
             session["admin_user_id"] = user.id
             session["admin_username"] = user.username
@@ -1830,7 +1907,27 @@ def admin_login():
             session.pop("office_db_signed_out", None)
             if user.role == "P2P Admin":
                 return redirect(url_for("admin_p2p_dashboard"))
+            if user.role == "Tour Coordinator":
+                return redirect(url_for("admin_tours_dashboard"))
+            if user.role == "Driver":
+                return redirect(url_for("admin_vans_schedule"))
             return redirect(url_for("admin_dashboard"))
+
+        portal_user = StaffPortalUser.query.filter(
+            db.func.lower(StaffPortalUser.username) == username_in.lower()
+        ).first()
+        if portal_user and check_password_hash(portal_user.password_hash, password_in):
+            if not portal_user.is_active:
+                error = "This account has been disabled. Please contact the EnAsia administrator."
+            else:
+                session.pop("logged_in", None)
+                session.pop("admin_user_id", None)
+                session.pop("admin_username", None)
+                session.pop("admin_role", None)
+                session["portal_user_id"] = portal_user.id
+                portal_user.last_login_at = datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %I:%M %p")
+                db.session.commit()
+                return redirect(url_for("staff_portal"))
         else:
             error = "Invalid username or password!"
     return render_template("admin_login.html", error=error)
@@ -1957,6 +2054,7 @@ def admin_dashboard():
         gcash_payments=all_gcash_payments,
         van_statuses=van_statuses,
         staff_users=staff_users,
+        portal_users=StaffPortalUser.query.order_by(db.func.lower(StaffPortalUser.username)).all(),
         p2p_routes=all_p2p_routes,
         p2p_bookings=all_p2p_bookings,
         p2p_bookings_parsed=p2p_bookings_parsed,
@@ -2125,6 +2223,296 @@ def admin_change_my_password():
     db.session.commit()
     flash("Your login password has been changed successfully.", "success")
     return redirect(url_for("admin_dashboard"))
+
+
+# ---------------------------------------------------------------------------
+# Driver & Coordinator Portal (public "Sign In" button)
+# Accounts are created by an Administrator in the Admin Dashboard, who also
+# chooses which tools each account can open.
+# ---------------------------------------------------------------------------
+PORTAL_TOOLS = (
+    ("can_van_schedule", "Van Schedule"),
+    ("can_tours", "Tour Package"),
+    ("can_trip_calculator", "Van Trip Calculator"),
+)
+
+
+PORTAL_ROLES = (
+    ("is_driver", "Driver"),
+    ("is_coordinator", "Coordinator"),
+)
+
+
+def _portal_redirect_to_dashboard():
+    return redirect(url_for("admin_dashboard") + "#portalUsersPanel")
+
+
+def _require_portal_admin():
+    """Only a logged-in Administrator can manage portal accounts. Returns a response if blocked."""
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    if session.get("admin_role", "Admin") != "Admin":
+        flash("Only an Administrator can manage Driver & Coordinator Portal accounts.", "error")
+        return redirect(url_for("admin_dashboard"))
+    return None
+
+
+def _apply_portal_permissions(user, form):
+    for field, _label in PORTAL_TOOLS + PORTAL_ROLES:
+        setattr(user, field, form.get(field) == "on")
+
+
+def _has_portal_role(form):
+    return any(form.get(field) == "on" for field, _label in PORTAL_ROLES)
+
+
+@app.route("/admin/portal-users/add", methods=["POST"])
+def admin_add_portal_user():
+    blocked = _require_portal_admin()
+    if blocked:
+        return blocked
+    username = (request.form.get("username") or "").strip()
+    full_name = (request.form.get("full_name") or "").strip()[:120]
+    password = (request.form.get("password") or "").strip()
+    if not re.match(r"^[a-zA-Z0-9._-]{3,50}$", username):
+        flash("Portal username must be 3-50 letters, numbers, dots, underscores, or hyphens.", "error")
+        return _portal_redirect_to_dashboard()
+    if len(password) < 6:
+        flash("Portal password must be at least 6 characters.", "error")
+        return _portal_redirect_to_dashboard()
+    if not _has_portal_role(request.form):
+        flash("Choose at least one role (Driver and/or Coordinator).", "error")
+        return _portal_redirect_to_dashboard()
+    OfficeUser = office_models["OfficeUser"]
+    if (
+        StaffPortalUser.query.filter(db.func.lower(StaffPortalUser.username) == username.lower()).first()
+        or OfficeUser.query.filter(db.func.lower(OfficeUser.username) == username.lower()).first()
+    ):
+        flash(f"Username '{username}' is already in use.", "error")
+        return _portal_redirect_to_dashboard()
+    user = StaffPortalUser(
+        username=username,
+        full_name=full_name or None,
+        password_hash=generate_password_hash(password),
+        is_active=True,
+        created_at=datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %I:%M %p"),
+    )
+    _apply_portal_permissions(user, request.form)
+    db.session.add(user)
+    db.session.commit()
+    flash(f"Created Driver & Coordinator Portal account '{username}'.", "success")
+    return _portal_redirect_to_dashboard()
+
+
+@app.route("/admin/portal-users/<int:user_id>/access", methods=["POST"])
+def admin_update_portal_user_access(user_id):
+    blocked = _require_portal_admin()
+    if blocked:
+        return blocked
+    user = db.session.get(StaffPortalUser, user_id)
+    if user is None:
+        flash("Portal account not found.", "error")
+        return _portal_redirect_to_dashboard()
+    if not _has_portal_role(request.form):
+        flash(f"'{user.username}' needs at least one role (Driver and/or Coordinator).", "error")
+        return _portal_redirect_to_dashboard()
+    _apply_portal_permissions(user, request.form)
+    user.is_active = request.form.get("is_active") == "on"
+    full_name = (request.form.get("full_name") or "").strip()[:120]
+    user.full_name = full_name or None
+    db.session.commit()
+    flash(f"Updated portal access for '{user.username}'.", "success")
+    return _portal_redirect_to_dashboard()
+
+
+@app.route("/admin/portal-users/<int:user_id>/reset-password", methods=["POST"])
+def admin_reset_portal_user_password(user_id):
+    blocked = _require_portal_admin()
+    if blocked:
+        return blocked
+    user = db.session.get(StaffPortalUser, user_id)
+    if user is None:
+        flash("Portal account not found.", "error")
+        return _portal_redirect_to_dashboard()
+    new_password = (request.form.get("new_password") or "").strip()
+    if len(new_password) < 6:
+        flash("New portal password must be at least 6 characters.", "error")
+        return _portal_redirect_to_dashboard()
+    user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    flash(f"Portal password for '{user.username}' has been updated.", "success")
+    return _portal_redirect_to_dashboard()
+
+
+@app.route("/admin/portal-users/<int:user_id>/delete", methods=["POST"])
+def admin_delete_portal_user(user_id):
+    blocked = _require_portal_admin()
+    if blocked:
+        return blocked
+    user = db.session.get(StaffPortalUser, user_id)
+    if user is None:
+        flash("Portal account not found.", "error")
+        return _portal_redirect_to_dashboard()
+    uname = user.username
+    db.session.delete(user)
+    db.session.commit()
+    flash(f"Deleted Driver & Coordinator Portal account '{uname}'.", "success")
+    return _portal_redirect_to_dashboard()
+
+
+class _AdminPortalUser:
+    """Allows a signed-in Administrator to access and manage all Driver & Coordinator Portal features."""
+    def __init__(self, username):
+        self.username = username
+        self.full_name = username
+        self.is_admin = True
+        self.is_driver = True
+        self.is_coordinator = True
+        self.can_van_schedule = True
+        self.can_tours = True
+        self.can_trip_calculator = True
+        self.is_active = True
+
+    @property
+    def role_label(self):
+        return "Administrator"
+
+
+def current_portal_user():
+    """Return the signed-in portal user, or an Admin proxy if logged in as Administrator."""
+    user_id = session.get("portal_user_id")
+    if user_id:
+        user = db.session.get(StaffPortalUser, user_id)
+        if user is None or not user.is_active:
+            session.pop("portal_user_id", None)
+            return None
+        return user
+    if session.get("logged_in") and session.get("admin_role") == "Admin":
+        return _AdminPortalUser(session.get("admin_username", "admin"))
+    return None
+
+
+def _portal_guard(permission_field=None):
+    """Returns (user, None) when allowed, or (None, response) when the visitor must be redirected."""
+    user = current_portal_user()
+    if user is None:
+        return None, redirect(url_for("staff_sign_in"))
+    if permission_field and not getattr(user, permission_field, False):
+        flash("Your account does not have access to that tool. Please contact the EnAsia administrator.", "error")
+        return None, redirect(url_for("staff_portal"))
+    return user, None
+
+
+@app.route("/staff/sign-in", methods=["GET", "POST"])
+def staff_sign_in():
+    # Only skip the login screen if the user already signed in through this portal
+    # (not just because they happen to have /admin/dashboard open in another tab).
+    if (session.get("portal_user_id") or session.get("portal_only")) and current_portal_user() is not None:
+        return redirect(url_for("staff_portal"))
+    error = None
+    OfficeUser = office_models["OfficeUser"]
+    if request.method == "POST":
+        username_in = (request.form.get("username") or "").strip()
+        password_in = request.form.get("password") or ""
+        admin_user = OfficeUser.query.filter(
+            db.func.lower(OfficeUser.username) == username_in.lower()
+        ).first()
+        if admin_user and admin_user.role == "Admin" and check_password_hash(admin_user.password_hash, password_in):
+            session.pop("portal_user_id", None)
+            session["logged_in"] = True
+            session["admin_user_id"] = admin_user.id
+            session["admin_username"] = admin_user.username
+            session["admin_role"] = admin_user.role
+            session["portal_only"] = True
+            session.pop("office_db_signed_out", None)
+            return redirect(url_for("staff_portal"))
+
+        user = StaffPortalUser.query.filter(
+            db.func.lower(StaffPortalUser.username) == username_in.lower()
+        ).first()
+        if user and check_password_hash(user.password_hash, password_in):
+            if not user.is_active:
+                error = "This account has been disabled. Please contact the EnAsia administrator."
+            else:
+                session.pop("logged_in", None)
+                session.pop("admin_user_id", None)
+                session.pop("admin_username", None)
+                session.pop("admin_role", None)
+                session.pop("portal_only", None)
+                session["portal_user_id"] = user.id
+                user.last_login_at = datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %I:%M %p")
+                db.session.commit()
+                return redirect(url_for("staff_portal"))
+        else:
+            error = "Invalid username or password."
+    return render_template("staff_sign_in.html", error=error)
+
+
+@app.route("/staff/sign-out")
+def staff_sign_out():
+    session.pop("portal_user_id", None)
+    session.pop("portal_only", None)
+    if session.get("logged_in"):
+        session.pop("logged_in", None)
+        session.pop("admin_user_id", None)
+        session.pop("admin_username", None)
+        session.pop("admin_role", None)
+        session.pop("office_db_signed_out", None)
+    return redirect(url_for("staff_sign_in"))
+
+
+@app.route("/staff")
+def staff_portal():
+    user, blocked = _portal_guard()
+    if blocked:
+        return blocked
+    return render_template("staff_portal.html", user=user)
+
+
+@app.route("/staff/van-schedule")
+def staff_van_schedule():
+    user, blocked = _portal_guard("can_van_schedule")
+    if blocked:
+        return blocked
+    sync_all_manual_van_schedules()
+    today = datetime.now(BUSINESS_TIMEZONE).date()
+    all_reservations = Reservation.query.all()
+    vans = Van.query.order_by(Van.name).all()
+    van_statuses = {v.id: get_van_display_status(v, all_reservations, today) for v in vans}
+    upcoming = []
+    for r in all_reservations:
+        if r.status != "Approved":
+            continue
+        period = reservation_period(r)
+        if period is None or period[1] <= today:
+            continue
+        upcoming.append((period[0], period[1] - timedelta(days=1), r))
+    upcoming.sort(key=lambda item: (item[0], item[2].pickup_time or ""))
+    return render_template(
+        "staff_van_schedule.html",
+        user=user,
+        vans=vans,
+        van_statuses=van_statuses,
+        upcoming=upcoming,
+        today=today,
+    )
+
+
+@app.route("/staff/tours")
+def staff_tours():
+    user, blocked = _portal_guard("can_tours")
+    if blocked:
+        return blocked
+    tours = TourApplication.query.order_by(TourApplication.id.desc()).all()
+    return render_template("staff_tours.html", user=user, tours=tours)
+
+
+@app.route("/staff/van-trip-calculator")
+def staff_van_trip_calculator():
+    user, blocked = _portal_guard("can_trip_calculator")
+    if blocked:
+        return blocked
+    return render_template("staff_van_trip_calculator.html", user=user)
 
 
 @app.route("/admin/members")
@@ -3063,6 +3451,39 @@ def delete_franchise_application(app_id):
     return redirect(url_for("admin_dashboard"))
 
 
+@app.route("/admin/tours")
+def admin_tours_dashboard():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    all_tour_apps = TourApplication.query.order_by(TourApplication.id.desc()).all()
+    approved_count = sum(1 for t in all_tour_apps if (t.status or "").strip().lower() == "approved")
+    pending_count = len(all_tour_apps) - approved_count
+    return render_template(
+        "admin_tours.html",
+        tour_apps=all_tour_apps,
+        approved_count=approved_count,
+        pending_count=pending_count,
+        admin_username=session.get("admin_username", "Coordinator"),
+        admin_role=session.get("admin_role", "Tour Coordinator"),
+    )
+
+
+@app.route("/admin/tour/approve/<int:app_id>", methods=["POST"])
+def approve_tour(app_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    tour_app = db.session.get(TourApplication, app_id)
+    if tour_app:
+        tour_app.status = "Approved"
+        db.session.commit()
+        flash(f"Approved tour application #{tour_app.id} for {tour_app.full_name}.", "success")
+    else:
+        flash("Tour application not found.", "error")
+    if session.get("admin_role") == "Tour Coordinator":
+        return redirect(url_for("admin_tours_dashboard"))
+    return redirect(request.referrer or url_for("admin_dashboard"))
+
+
 @app.route("/admin/tour/delete/<int:app_id>")
 def delete_tour(app_id):
     if not session.get("logged_in"):
@@ -3071,6 +3492,8 @@ def delete_tour(app_id):
     if tour_app:
         db.session.delete(tour_app)
         db.session.commit()
+    if session.get("admin_role") == "Tour Coordinator":
+        return redirect(url_for("admin_tours_dashboard"))
     return redirect(url_for("admin_dashboard"))
 
 
@@ -3536,6 +3959,8 @@ def admin_vans_schedule():
         reservations=customer_reservations,
         vans=all_vans,
         van_statuses=van_statuses,
+        admin_role=session.get("admin_role", "Admin"),
+        admin_username=session.get("admin_username", ""),
     )
 
 
@@ -3976,6 +4401,8 @@ def admin_logout():
     session.pop("admin_user_id", None)
     session.pop("admin_username", None)
     session.pop("admin_role", None)
+    session.pop("portal_only", None)
+    session.pop("portal_user_id", None)
     session.pop("office_db_signed_out", None)
     return redirect(url_for("admin_login"))
 
@@ -3989,4 +4416,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-08-rental-1day-v2
+# Live build: 2026-12-08-rental-1day-v1
