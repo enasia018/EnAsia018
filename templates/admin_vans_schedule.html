@@ -369,8 +369,17 @@
             <h2>🗓️ Van List &amp; Reservation Schedule</h2>
         </div>
         <div class="header-actions">
-            <a href="{{ url_for('admin_dashboard') }}" class="btn-nav">← Back to Admin Dashboard</a>
-            <a href="{{ url_for('admin_logout') }}" class="btn-logout">Logout</a>
+            {% if session.get('portal_only') %}
+                <span class="btn-nav" style="cursor: default;">👤 {{ admin_username }} ({{ admin_role }})</span>
+                <a href="{{ url_for('staff_portal') }}" class="btn-nav">← Back to Portal</a>
+                <a href="{{ url_for('staff_sign_out') }}" class="btn-logout">Sign Out</a>
+            {% elif admin_role == 'Driver' %}
+                <span class="btn-nav" style="cursor: default;">👤 {{ admin_username }} (Driver)</span>
+                <a href="{{ url_for('admin_logout') }}" class="btn-logout">Logout</a>
+            {% else %}
+                <a href="{{ url_for('admin_dashboard') }}" class="btn-nav">← Back to Admin Dashboard</a>
+                <a href="{{ url_for('admin_logout') }}" class="btn-logout">Logout</a>
+            {% endif %}
         </div>
     </header>
 
@@ -383,6 +392,7 @@
             {% endif %}
         {% endwith %}
 
+        {% if admin_role != 'Driver' %}
         <section class="card-panel">
             <h3>➕ Add New Fleet Van</h3>
             <form action="{{ url_for('add_van') }}" method="POST" class="add-van-form">
@@ -401,6 +411,7 @@
                 <button type="submit" class="btn-primary">+ Add Van</button>
             </form>
         </section>
+        {% endif %}
 
         <section class="card-panel">
             <h3>🚐 Fleet Availability &amp; Reservation Schedules ({{ vans|length }} Vans)</h3>
@@ -420,6 +431,15 @@
                         <tr>
                             <td><strong>#{{ van.id }}</strong></td>
                             <td>
+                                {% if admin_role == 'Driver' %}
+                                    <div style="display: grid; gap: 4px;">
+                                        <strong style="font-size: 1rem; color: var(--crimson);">{{ van.name }}</strong>
+                                        <span style="font-size: 0.85rem; color: #555;">Plate: <strong>{{ van.plate_number or 'N/A' }}</strong></span>
+                                        {% if van.driver_name %}
+                                            <span style="font-size: 0.85rem; color: #555;">Driver: {{ van.driver_name }}</span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
                                 <form action="{{ url_for('edit_van', van_id=van.id) }}" method="POST" class="van-edit-form">
                                     <label>
                                         Van Name
@@ -435,6 +455,7 @@
                                     </label>
                                     <button type="submit" class="btn-primary" style="justify-self: start;">Update Van Details</button>
                                 </form>
+                                {% endif %}
                             </td>
                             <td>
                                 {% set van_reservations = reservations | selectattr('vans', 'equalto', van.name) | rejectattr('address', 'equalto', 'Admin Manual Schedule') | list %}
@@ -519,7 +540,7 @@
                                         </div>
                                     </form>
 
-                                    {% if van_reservations %}
+                                    {% if van_reservations and admin_role != 'Driver' %}
                                     <form action="{{ url_for('delete_van_reservations', van_id=van.id) }}" method="POST" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #d8c8c3;">
                                         <button type="submit" class="btn-delete" onclick="return confirm('Permanently delete ALL customer reservations for {{ van.name | e }}? This cannot be undone.');">
                                             🗑️ Delete All Customer Reservations for This Van

@@ -1,0 +1,40 @@
+{% extends "staff_base.html" %}
+{% block title %}Portal Home{% endblock %}
+{% block content %}
+<section class="portal-notice">
+    <h1>Welcome, {{ user.full_name or user.username }}!</h1>
+    <p style="margin-bottom:6px;"><strong>Role:</strong> {{ user.role_label }}</p>
+    <p>This section is for EnAsia drivers and coordinators only. Please choose a tool below.</p>
+</section>
+
+{% if user.can_van_schedule or user.can_tours or user.can_trip_calculator %}
+<div class="tool-grid">
+    {% if user.can_trip_calculator %}
+    <a class="tool-card" href="{{ url_for('staff_van_trip_calculator') }}">
+        <div class="tool-icon">🧮</div>
+        <h2>Van Trip Calculator</h2>
+        <p>Estimate fuel, toll, driver fee, and the all-in price for Luzon trips.</p>
+    </a>
+    {% endif %}
+    {% if user.can_van_schedule %}
+    <a class="tool-card" href="{{ url_for('admin_vans_schedule') if user.is_admin else url_for('staff_van_schedule') }}">
+        <div class="tool-icon">🗓️</div>
+        <h2>Van Schedule{% if user.is_admin %} (View &amp; Edit){% endif %}</h2>
+        <p>{% if user.is_admin %}View, add, and edit van schedules and availability.{% else %}See which vans are available and the upcoming approved trips.{% endif %}</p>
+    </a>
+    {% endif %}
+    {% if user.can_tours %}
+    <a class="tool-card" href="{{ url_for('admin_tours_dashboard') if user.is_admin else url_for('staff_tours') }}">
+        <div class="tool-icon">🏝️</div>
+        <h2>Tour Package{% if user.is_admin %} (View &amp; Edit){% endif %}</h2>
+        <p>{% if user.is_admin %}View, approve, and manage tour package bookings.{% else %}See tour package bookings, travel dates, and number of guests.{% endif %}</p>
+    </a>
+    {% endif %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p><strong>No tools have been assigned to your account yet.</strong></p>
+    <p>Please contact the EnAsia administrator to request access.</p>
+</div>
+{% endif %}
+{% endblock %}

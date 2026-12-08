@@ -1,0 +1,40 @@
+{% extends "staff_base.html" %}
+{% block title %}Tour Package{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>🏝️ Tour Package</h1>
+    {% if user.is_admin %}
+    <a href="{{ url_for('admin_tours_dashboard') }}" class="btn-primary">✏️ Edit / Manage Tour Package</a>
+    {% else %}
+    <span class="muted">View only</span>
+    {% endif %}
+</div>
+
+<section class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Tour Package</th><th>Tour Date</th><th>Guests</th><th>Client</th><th>Contact</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for t in tours %}
+                <tr>
+                    <td>{{ t.id }}</td>
+                    <td><strong>{{ t.tour_package }}</strong></td>
+                    <td>{{ t.tour_date }}</td>
+                    <td>{{ t.pax }}</td>
+                    <td>{{ t.full_name }}</td>
+                    <td>{{ t.contact }}{% if t.email %}<br><span class="muted">{{ t.email }}</span>{% endif %}</td>
+                    <td>
+                        {% set st = (t.status or 'Pending') %}
+                        <span class="badge {{ 'badge-green' if st == 'Approved' else ('badge-red' if st in ('Rejected', 'Cancelled') else 'badge-amber') }}">{{ st }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="muted">No tour bookings yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

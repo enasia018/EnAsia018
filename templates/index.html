@@ -226,6 +226,50 @@
             transform: translateY(-1px);
         }
 
+        .home-page .main-nav .nav-login {
+            position: relative !important;
+            background: transparent !important;
+            border: 1.5px solid #103a2d !important;
+            color: #103a2d !important;
+            font-size: 0.9rem !important;
+            font-weight: 700 !important;
+            padding: 8px 16px !important;
+            border-radius: 999px !important;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease !important;
+        }
+        .home-page .main-nav .nav-login:hover {
+            background: #103a2d !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+        }
+        .home-page .main-nav .nav-login::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            background: #2b0709;
+            color: #fffdf9;
+            border: 1px solid #c9a227;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translateY(-4px);
+            transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+            z-index: 1000;
+        }
+        .home-page .main-nav .nav-login:hover::after,
+        .home-page .main-nav .nav-login:focus-visible::after {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
         /* Make the 4 bottom service buttons immediately visible and stand out */
         .home-page .hero {
             min-height: min(540px, calc(100svh - 175px)) !important;
@@ -376,6 +420,7 @@
             <a href="{{ url_for('vans_list') }}" class="nav-our-vans">Our Vans</a>
             <a href="{{ url_for('check_status') }}">Check Status</a>
             <a href="{{ url_for('gcash_page') }}" class="nav-payment">Pay via GCash</a>
+            <a href="{{ url_for('staff_sign_in') }}" class="nav-login" title="This section is for EnAsia drivers and coordinators." data-tooltip="This section is for EnAsia drivers and coordinators.">Login</a>
         </nav>
     </header>
 

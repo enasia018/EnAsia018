@@ -1,0 +1,76 @@
+{% extends "staff_base.html" %}
+{% block title %}Van Schedule{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>🗓️ Van Schedule</h1>
+    {% if user.is_admin %}
+    <a href="{{ url_for('admin_vans_schedule') }}" class="btn-primary">✏️ Edit / Manage Van Schedule</a>
+    {% else %}
+    <span class="muted">Today: {{ today.strftime('%B %d, %Y') }} • View only</span>
+    {% endif %}
+</div>
+
+<section class="card">
+    <h2>Vans</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Van</th><th>Plate No.</th><th>Driver</th><th>Status (next 3 days)</th></tr>
+            </thead>
+            <tbody>
+                {% for v in vans %}
+                <tr>
+                    <td><strong>{{ v.name }}</strong></td>
+                    <td>{{ v.plate_number or '—' }}</td>
+                    <td>{{ v.driver_name or '—' }}</td>
+                    <td>
+                        {% if van_statuses[v.id] == 'Available' %}
+                        <span class="badge badge-green">Available</span>
+                        {% else %}
+                        <span class="badge badge-red">Not Available</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="muted">No vans recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Upcoming &amp; Ongoing Trips</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Pickup Time</th><th>Van</th><th>Pickup</th><th>Destination</th><th>Days</th><th>Client / Contact</th></tr>
+            </thead>
+            <tbody>
+                {% for start, end, r in upcoming %}
+                <tr>
+                    <td>
+                        {{ start.strftime('%b %d, %Y') }}{% if end > start %} – {{ end.strftime('%b %d, %Y') }}{% endif %}
+                        {% if start <= today <= end %}<br><span class="badge badge-amber">Ongoing</span>{% endif %}
+                    </td>
+                    <td>{{ r.pickup_time or '—' }}</td>
+                    <td><strong>{{ r.vans }}</strong></td>
+                    <td>{{ r.pickup or '—' }}</td>
+                    <td>{{ r.destination or r.dropoff or '—' }}</td>
+                    <td>{{ r.days }}</td>
+                    <td>
+                        {% if r.address == 'Admin Manual Schedule' %}
+                        <span class="muted">Manual schedule</span>
+                        {% else %}
+                        {{ r.name }}<br><span class="muted">{{ r.contact }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="muted">No upcoming approved trips.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

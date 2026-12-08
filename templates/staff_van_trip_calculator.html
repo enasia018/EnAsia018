@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Van Trip Calculator - EnAsia Driver &amp; Coordinator Portal</title>
+{% raw %}<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{background:#f1f5f9;margin:0;padding:16px;color:#0f172a}
+.container{max-width:760px;margin:auto;background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:22px;margin:0}.sub{color:#64748b;font-size:13px;margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+label{font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px}
+input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px}
+.card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:12px}
+.result{background:#0f172a;color:#fff;border-radius:12px;padding:16px;margin-top:14px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.2);font-size:14px}
+.total{font-size:22px;font-weight:800;color:#facc15}
+.perkm{font-size:13px;color:#bae6fd;margin-top:6px;line-height:1.5}
+button{width:100%;background:#16a34a;color:#fff;border:none;padding:13px;border-radius:12px;font-size:16px;font-weight:800;margin-top:12px;cursor:pointer}
+button.sec{background:#0284c7;margin-top:8px;font-size:14px;padding:10px}
+.badge{display:inline-block;background:#dcfce7;color:#166534;font-size:11px;padding:4px 10px;border-radius:20px;font-weight:700;margin:2px 4px 2px 0}
+#status{font-size:12px;font-weight:700;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef9c3;color:#854d0e}
+#status.ok{background:#dcfce7;color:#166534}
+.note{font-size:12px;color:#64748b;margin-top:10px;line-height:1.6}
+</style>{% endraw %}
+</head>
+<body>
+<div style="max-width:760px;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#2b0709,#420c10 60%,#581318);color:#fff;border-bottom:3px solid #c9a227;border-radius:12px;padding:10px 14px">
+  <span style="font-size:13px"><strong>EnAsia Portal</strong> &bull; &#128100; {{ user.full_name or user.username }}</span>
+  <span style="display:flex;gap:8px;flex-wrap:wrap">
+    {% if user.is_admin and not session.get('portal_only') %}<a href="{{ url_for('admin_dashboard') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">&#9881;&#65039; Admin Dashboard</a>{% endif %}
+    <a href="{{ url_for('staff_portal') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">&larr; Portal Home</a>
+    <a href="{{ url_for('staff_sign_out') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">Sign Out</a>
+  </span>
+</div>
+<div class="container">
+<h1>🚐 Van Trip Calculator — LUZON ONLY</h1>
+<div class="sub">Luzon destinations + Luzon regional price adjustment • Auto-update via internet</div>
+<div>
+<span class="badge" id="bDiesel">Diesel ₱--</span>
+<span class="badge" id="bGas">Gas 91 ₱--</span>
+<span class="badge" id="bDate">--</span>
+</div>
+<div id="status">⏳ Fetching live Metro Manila base price...</div>
+<button class="sec" onclick="autoUpdate(true)">🔄 Auto-update fuel price now</button>
+
+<div class="card">
+<label>1. Fuel price base location (Luzon region)</label>
+<select id="region" onchange="applyRegion()">
+<option value="0">NCR / Metro Manila (+₱0 - base)</option>
+<option value="1">CALABARZON / Central Luzon - Bulacan, Pampanga, Cavite, Laguna, Batangas (+₱1.00)</option>
+<option value="2">North Luzon - Ilocos, Cagayan Valley, CAR/Baguio (+₱2.00)</option>
+<option value="2.5">South Luzon - Bicol, MIMAROPA, island ports (+₱2.50)</option>
+</select>
+<div class="note">Why add-on? Provincial prices are ~₱1-3/L higher due to transport cost (DOE trend). NCR is the auto-update base, add-on applied per region.</div>
+</div>
+
+<div class="card">
+<label>2. Your Van</label>
+<select id="van" onchange="setVan()">
+<option value="10|diesel">Toyota Hiace Commuter - 10 km/L Diesel</option>
+<option value="9.5|diesel">Toyota Hiace Deluxe - 9.5 km/L Diesel</option>
+<option value="9.5|diesel">Toyota GL Grandia Tourer - 9.5 km/L Diesel</option>
+<option value="9|diesel">Nissan Urvan Premium - 9 km/L Diesel</option>
+<option value="9|diesel">Foton Traveller - 9 km/L Diesel</option>
+<option value="8.5|diesel">Foton Traveller XL - 8.5 km/L Diesel</option>
+<option value="8.5|diesel">Joylong Majestic - 8.5 km/L Diesel</option>
+<option value="0|custom">Custom - for future van types</option>
+</select>
+</div>
+
+<div class="card">
+<label>3. Luzon Destination (auto roundtrip km + toll)</label>
+<select id="dest" onchange="setDest()">
+<option value="120|500">Manila ↔ Tagaytay — 120km, toll ~₱500</option>
+<option value="260|800">Manila ↔ Nasugbu / Calatagan — 260km, toll ~₱800</option>
+<option value="280|800">Manila ↔ Batangas Port / Anilao — 280km, toll ~₱800 (+RORO if crossing)</option>
+<option value="170|800">Manila ↔ Clark / Angeles — 170km, toll ~₱800</option>
+<option value="260|1300">Manila ↔ Subic — 260km, toll ~₱1300</option>
+<option value="460|800">Manila ↔ Baler — 460km, toll ~₱800</option>
+<option value="500|1500">Manila ↔ Baguio — 500km, toll ~₱1500</option>
+<option value="550|1500">Manila ↔ La Union (Elyu) — 550km, toll ~₱1500</option>
+<option value="800|1800">Manila ↔ Vigan — 800km, toll ~₱1800</option>
+<option value="960|2000">Manila ↔ Laoag — 960km, toll ~₱2000</option>
+<option value="1120|2200">Manila ↔ Pagudpud — 1120km, toll ~₱2200</option>
+<option value="960|1500">Manila ↔ Tuguegarao — 960km, toll ~₱1500</option>
+<option value="760|1200">Manila ↔ Naga — 760km, toll ~₱1200</option>
+<option value="960|1200">Manila ↔ Legazpi / Albay — 960km, toll ~₱1200</option>
+<option value="1100|1300">Manila ↔ Sorsogon / Matnog — 1100km, toll ~₱1300</option>
+<option value="0|0">Custom — open Waze/Google Maps to measure</option>
+</select>
+</div>
+
+<div class="card" id="customMapBox" style="display:none;border:2px dashed #0284c7;background:#f0f9ff">
+<label>Custom route — enter pickup & destination, then open map</label>
+<div class="grid">
+<div><label>Pickup (e.g. Quezon City)</label><input type="text" id="pickup" placeholder="e.g. SM North EDSA, Quezon City"></div>
+<div><label>Destination (e.g. Baguio)</label><input type="text" id="dropoff" placeholder="e.g. Burnham Park, Baguio"></div>
+</div>
+<div class="grid" style="margin-top:8px">
+<div><button class="sec" style="background:#4285F4" onclick="openGMaps()" type="button">📍 Open in Google Maps</button></div>
+<div><button class="sec" style="background:#33ccff" onclick="openWaze()" type="button">🚗 Open in Waze</button></div>
+</div>
+<div class="note">Google Maps / Waze will open in a new tab with directions. Check the one-way km there, <b>x2 for roundtrip + 20-30km allowance</b>, then type it in <b>Total ROUNDTRIP km</b> below. Example: if Maps says 60km one-way → enter 140km roundtrip.</div>
+</div>
+
+<div class="grid" style="margin-top:12px">
+<div><label>Total ROUNDTRIP km</label><input type="number" id="km" value="120"></div>
+<div><label>Toll + Parking roundtrip ₱</label><input type="number" id="toll" value="500"></div>
+<div><label>Fuel consumption km/L</label><input type="number" id="kml" value="10" step="0.1"></div>
+<div><label>Fuel Price ₱/L</label><input type="number" id="price" value="83.70" step="0.01"></div>
+<div><label>Type</label><select id="fuelType" onchange="setFuel()"><option value="diesel">Diesel</option><option value="gas91">Gas 91</option><option value="gas95">Gas 95</option></select></div>
+<div><label>Driver Fee ₱</label><input type="number" id="driver" value="2500"></div>
+<div><label>Van Rental / Profit ₱ (per day)</label><input type="number" id="rental" value="3500"></div>
+<div><label>Rental Days</label><input type="number" id="days" value="1" min="1"></div>
+</div>
+
+<button onclick="compute()">CALCULATE TRIP</button>
+
+<div class="result">
+<div class="row"><span>Fuel needed</span><b id="rLit">-</b></div>
+<div class="row"><span>Fuel cost</span><b id="rFuel">-</b></div>
+<div class="row"><span>Cost per km (fuel)</span><b id="rKm">-</b></div>
+<div class="row"><span>Toll + Parking</span><b id="rToll">-</b></div>
+<div class="row"><span>Driver + Rental</span><b id="rFee">-</b></div>
+<div class="row"><span class="total">TOTAL ALL-IN</span><b class="total" id="rTotal">-</b></div>
+<div class="perkm" id="rNote"></div>
+</div>
+
+<div class="note">
+<b>Luzon reminder:</b> Km here is roundtrip. Add 20-30km allowance for side trips. If crossing by RORO (Puerto Galera, Romblon, Masbate), add RORO fee in the Toll box. Toll covers NLEX/SCTEX/TPLEX/SLEX/CALAX depending on route. Prices change every Tuesday.
+</div>
+</div>
+
+{% raw %}<script>
+let BASE = { diesel: 83.70, gas91: 70.40, dateStr: 'Default Dec 8, 2026' };
+try{ let s=JSON.parse(localStorage.getItem('vanLuzonBase')||'null'); if(s&&s.diesel) BASE=s; }catch(e){}
+
+function currentPrices(){
+  let add = parseFloat(document.getElementById('region').value)||0;
+  return { diesel: BASE.diesel+add, gas91: BASE.gas91+add, gas95: BASE.gas91+add+2, add };
+}
+function refreshBadges(){
+  let p = currentPrices();
+  document.getElementById('bDiesel').textContent='Diesel ₱'+p.diesel.toFixed(2)+'/L';
+  document.getElementById('bGas').textContent='Gas 91 ₱'+p.gas91.toFixed(2)+'/L';
+  document.getElementById('bDate').textContent=BASE.dateStr+(p.add>0?' +₱'+p.add.toFixed(2)+' region':' (NCR base)');
+}
+function applyRegion(){ setFuel(); }
+function setFuel(){
+  let f=document.getElementById('fuelType').value, p=currentPrices();
+  document.getElementById('price').value = f==='gas91'?p.gas91 : f==='gas95'?p.gas95 : p.diesel;
+  refreshBadges(); compute();
+}
+function setVan(){
+  let v=document.getElementById('van').value.split('|');
+  if(v[0]!='0'){ document.getElementById('kml').value=v[0]; document.getElementById('fuelType').value=v[1]==='diesel'?'diesel':'gas91'; setFuel(); }
+}
+function setDest(){
+  let v=document.getElementById('dest').value.split('|');
+  let box=document.getElementById('customMapBox');
+  if(parseFloat(v[0])>0){ box.style.display='none'; document.getElementById('km').value=v[0]; document.getElementById('toll').value=v[1]; compute(); }
+  else { box.style.display='block'; document.getElementById('km').focus(); }
+}
+function openGMaps(){
+  let o=document.getElementById('pickup').value||'';
+  let d=document.getElementById('dropoff').value||'';
+  let url='https://www.google.com/maps/dir/?api=1'+(o?'&origin='+encodeURIComponent(o):'')+(d?'&destination='+encodeURIComponent(d):'');
+  window.open(url,'_blank');
+}
+function openWaze(){
+  let d=document.getElementById('dropoff').value||document.getElementById('pickup').value||'';
+  // Waze universal link: search destination, user can add start point inside Waze
+  let url=d?'https://waze.com/ul?q='+encodeURIComponent(d)+'&navigate=yes':'https://www.waze.com/live-map/';
+  window.open(url,'_blank');
+}
+function peso(n){return '₱'+n.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function compute(){
+  refreshBadges();
+  let km=parseFloat(document.getElementById('km').value)||0;
+  let kml=parseFloat(document.getElementById('kml').value)||1;
+  let price=parseFloat(document.getElementById('price').value)||0;
+  let toll=parseFloat(document.getElementById('toll').value)||0;
+  let driver=parseFloat(document.getElementById('driver').value)||0;
+  let rental=parseFloat(document.getElementById('rental').value)||0;
+  let days=parseInt(document.getElementById('days').value)||1;
+  let liters=km/kml, fuel=liters*price, total=fuel+toll+driver+(rental*days);
+  document.getElementById('rLit').textContent=liters.toFixed(2)+' L';
+  document.getElementById('rFuel').textContent=peso(fuel);
+  document.getElementById('rKm').textContent=peso(price/kml)+' /km';
+  document.getElementById('rToll').textContent=peso(toll);
+  document.getElementById('rFee').textContent=peso(driver+(rental*days));
+  document.getElementById('rTotal').textContent=peso(total);
+  document.getElementById('rNote').textContent=`${km}km Luzon roundtrip • ${days} day(s). Per head 12 pax: ${peso(total/12)}. Per head 15 pax: ${peso(total/15)}.`;
+}
+
+async function autoUpdate(manual){
+  let st=document.getElementById('status');
+  st.className=''; st.textContent='⏳ Fetching live fuel price...';
+  let urls=['https://api.allorigins.win/get?url='+encodeURIComponent('https://gaswatchph.com/'),
+            'https://api.allorigins.win/raw?url='+encodeURIComponent('https://gaswatchph.com/')];
+  for(let u of urls){
+    try{
+      let r=await fetch(u); if(!r.ok) continue;
+      let txt=await r.text();
+      if(txt.startsWith('{')&&txt.includes('contents')){ try{txt=JSON.parse(txt).contents;}catch(e){} }
+      let mD=txt.match(/average diesel price is[^₱]*₱\s?([0-9]+\.[0-9]+)/i);
+      let mG=txt.match(/unleaded is[^₱]*₱\s?([0-9]+\.[0-9]+)/i);
+      let mDate=txt.match(/As of ([A-Z][a-z]+ \d{1,2}, \d{4})/);
+      if(mD&&mG){
+        BASE.diesel=parseFloat(mD[1]); BASE.gas91=parseFloat(mG[1]);
+        BASE.dateStr=mDate?('Live: '+mDate[1]):('Live: '+new Date().toLocaleDateString());
+        try{localStorage.setItem('vanLuzonBase',JSON.stringify(BASE));}catch(e){}
+        st.className='ok'; st.textContent='🟢 Live NCR base fetched: Diesel ₱'+BASE.diesel.toFixed(2)+' / Gas ₱'+BASE.gas91.toFixed(2)+' • '+BASE.dateStr;
+        setFuel(); return;
+      }
+    }catch(e){}
+  }
+  st.textContent= manual?'⚠️ Live price not fetched (offline/blocked). Using saved/default. You can enter ₱/L manually.':'⚠️ Offline: using saved/default price. Press 🔄 when online.';
+  setFuel();
+}
+compute(); autoUpdate(false);
+</script>{% endraw %}
+</body>
+</html>

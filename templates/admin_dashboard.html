@@ -922,6 +922,9 @@
             <button type="button" class="top-btn top-btn-accent" onclick="var p=document.getElementById('manageStaffUsersPanel'); p.style.display=(p.style.display==='none'?'block':'none');">
                 👥 Manage Users &amp; Passwords
             </button>
+            <button type="button" class="top-btn top-btn-accent" onclick="var p=document.getElementById('portalUsersPanel'); p.style.display=(p.style.display==='none'?'block':'none');">
+                🚐 Driver &amp; Coordinator Portal
+            </button>
             {% endif %}
             <a href="{{ url_for('admin_logout') }}" class="top-btn top-btn-logout">Logout</a>
         </div>
@@ -983,6 +986,15 @@
                     <p>Accounts created here can log in to both the <strong>Admin Dashboard</strong> and the <strong>EnAsia Database System</strong> with their assigned role (<strong>Admin</strong>, <strong>Editor</strong>, or <strong>View only</strong>).</p>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('manageStaffUsersPanel').style.display='none'">✕ Close</button>
+            </div>
+
+            <!-- Notice pointing to multi-role Driver & Coordinator Portal Accounts -->
+            <div style="background:#fff8e1; border:1px solid #e6c65a; border-left:4px solid #c9a227; border-radius:8px; padding:12px 14px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <span style="font-size:13px; color:#420c10;">
+                    <strong>Creating a Driver / Coordinator / Van Trip Calculator account with multiple roles?</strong>
+                    Use the <strong>🚐 Driver &amp; Coordinator Portal</strong> panel to tick multiple roles (Driver + Coordinator) and choose access to Van Trip Calculator, Van Schedule, and Tour Package.
+                </span>
+                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('manageStaffUsersPanel').style.display='none'; var p=document.getElementById('portalUsersPanel'); p.style.display='block'; p.scrollIntoView({block:'start'});">🚐 Open Driver &amp; Coordinator Portal →</button>
             </div>
 
             <!-- Form to Add New Staff User -->
@@ -1051,6 +1063,101 @@
                                 </form>
                             </td>
                         </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Driver & Coordinator Portal accounts (public "Sign In" button) -->
+        <div id="portalUsersPanel" class="drawer-card" style="display: none;">
+            <div class="drawer-header">
+                <div>
+                    <h3>🚐 Driver &amp; Coordinator Portal Accounts</h3>
+                    <p>These accounts sign in through the <strong>Login</strong> button on the main website (<a href="{{ url_for('staff_sign_in') }}" target="_blank" rel="noopener">/staff/sign-in</a>) to access <strong>Van Trip Calculator</strong>, <strong>Van Schedule</strong>, and <strong>Tour Package</strong>. Tick one or both roles and whichever tools they can use.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <a href="{{ url_for('staff_portal') }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🚐 Open Portal ↗</a>
+                    <a href="{{ url_for('staff_van_trip_calculator') }}" target="_blank" rel="noopener" class="btn btn-approve btn-sm">🧮 Van Trip Calculator ↗</a>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('portalUsersPanel').style.display='none'">✕ Close</button>
+                </div>
+            </div>
+
+            <form action="{{ url_for('admin_add_portal_user') }}" method="POST" style="background: var(--card-alt); border: 1px solid var(--border); padding: 18px; border-radius: var(--radius-md); margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end;">
+                <div>
+                    <label class="field-label">Full Name</label>
+                    <input type="text" name="full_name" placeholder="e.g. Juan Dela Cruz" maxlength="120">
+                </div>
+                <div>
+                    <label class="field-label">Username *</label>
+                    <input type="text" name="username" placeholder="e.g. driver.juan" minlength="3" maxlength="50" required>
+                </div>
+                <div>
+                    <label class="field-label">Password (min. 6 chars) *</label>
+                    <input type="text" name="password" placeholder="Enter password" minlength="6" maxlength="200" required>
+                </div>
+                <div>
+                    <label class="field-label">Role * (tick one or both)</label>
+                    <label style="display:block; font-weight:500;"><input type="checkbox" name="is_driver" class="portal-role-preset" data-tools="can_van_schedule" style="width:auto;"> Driver</label>
+                    <label style="display:block; font-weight:500;"><input type="checkbox" name="is_coordinator" class="portal-role-preset" data-tools="can_tours,can_van_schedule,can_trip_calculator" style="width:auto;"> Coordinator</label>
+                </div>
+                <div>
+                    <label class="field-label">Can access</label>
+                    <label style="display:block; font-weight:500;"><input type="checkbox" name="can_van_schedule" style="width:auto;"> Van Schedule</label>
+                    <label style="display:block; font-weight:500;"><input type="checkbox" name="can_tours" style="width:auto;"> Tour Package</label>
+                    <label style="display:block; font-weight:500;"><input type="checkbox" name="can_trip_calculator" style="width:auto;"> Van Trip Calculator</label>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-approve" style="width: 100%;">+ Create Portal Account</button>
+                </div>
+            </form>
+
+            <div class="admin-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Name, Role, Access &amp; Status</th>
+                            <th>Reset Password</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pu in portal_users %}
+                        <tr>
+                            <td>
+                                <strong>{{ pu.username }}</strong>
+                                <span class="user-role-tag" style="margin-left: 6px;">{{ pu.role_label }}</span>
+                                {% if not pu.is_active %}<span class="count-pill" style="margin-left: 6px;">Disabled</span>{% endif %}
+                                <br><small style="opacity:.75;">Last sign-in: {{ pu.last_login_at or 'Never' }}</small>
+                            </td>
+                            <td>
+                                <form action="{{ url_for('admin_update_portal_user_access', user_id=pu.id) }}" method="POST" class="action-stack" style="flex-wrap: wrap; gap: 8px;">
+                                    <input type="text" name="full_name" value="{{ pu.full_name or '' }}" placeholder="Full name" maxlength="120" style="width: 170px;">
+                                    <label style="font-weight:600;"><input type="checkbox" name="is_driver" style="width:auto;" {{ 'checked' if pu.is_driver }}> Driver</label>
+                                    <label style="font-weight:600;"><input type="checkbox" name="is_coordinator" style="width:auto;" {{ 'checked' if pu.is_coordinator }}> Coordinator</label>
+                                    <span style="opacity:.4;">|</span>
+                                    <label style="font-weight:500;"><input type="checkbox" name="can_van_schedule" style="width:auto;" {{ 'checked' if pu.can_van_schedule }}> Van Schedule</label>
+                                    <label style="font-weight:500;"><input type="checkbox" name="can_tours" style="width:auto;" {{ 'checked' if pu.can_tours }}> Tour Package</label>
+                                    <label style="font-weight:500;"><input type="checkbox" name="can_trip_calculator" style="width:auto;" {{ 'checked' if pu.can_trip_calculator }}> Trip Calculator</label>
+                                    <label style="font-weight:500;"><input type="checkbox" name="is_active" style="width:auto;" {{ 'checked' if pu.is_active }}> Active</label>
+                                    <button type="submit" class="btn btn-primary btn-sm">Save Access</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form action="{{ url_for('admin_reset_portal_user_password', user_id=pu.id) }}" method="POST" class="action-stack">
+                                    <input type="text" name="new_password" placeholder="New password (min. 6)" minlength="6" required style="width: 170px;">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Reset Password</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form action="{{ url_for('admin_delete_portal_user', user_id=pu.id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Delete portal account {{ pu.username | e }}?');">
+                                    <button type="submit" class="btn btn-delete btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" style="opacity:.75;">No portal accounts yet. Create one above.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -1870,7 +1977,14 @@
                                 </div>
                             </td>
                             <td>
-                                <a href="{{ url_for('delete_tour', app_id=tour.id) }}" class="btn btn-delete btn-sm" onclick="return confirm('Are you sure you want to delete this tour application?');">Delete</a>
+                                <div class="action-stack">
+                                    {% if tour.status != 'Approved' %}
+                                        <form action="{{ url_for('approve_tour', app_id=tour.id) }}" method="POST" style="display:inline;">
+                                            <button type="submit" class="btn btn-approve btn-sm" onclick="return confirm('Approve tour application for {{ tour.full_name | e }}?');">Approve</button>
+                                        </form>
+                                    {% endif %}
+                                    <a href="{{ url_for('delete_tour', app_id=tour.id) }}" class="btn btn-delete btn-sm" onclick="return confirm('Are you sure you want to delete this tour application?');">Delete</a>
+                                </div>
                             </td>
                         </tr>
                         {% else %}
@@ -2202,6 +2316,8 @@
                 if (pwPanel && pwPanel.style.display !== 'none') return true;
                 const usersPanel = document.getElementById('manageStaffUsersPanel');
                 if (usersPanel && usersPanel.style.display !== 'none') return true;
+                const portalPanel = document.getElementById('portalUsersPanel');
+                if (portalPanel && portalPanel.style.display !== 'none') return true;
                 const active = document.activeElement;
                 if (active && active.id !== 'dashboardSearch') {
                     const tag = (active.tagName || '').toUpperCase();
@@ -2326,11 +2442,31 @@
 
 
     <script>
+        // Re-open the Driver & Coordinator Portal panel after saving changes in it.
+        (function reopenPortalPanel() {
+            if (window.location.hash !== '#portalUsersPanel') return;
+            const p = document.getElementById('portalUsersPanel');
+            if (p) { p.style.display = 'block'; p.scrollIntoView({ block: 'start' }); }
+        })();
+
+        // When creating a portal account, ticking a role pre-ticks its usual tools (admin can still change them).
+        document.querySelectorAll('.portal-role-preset').forEach(function (box) {
+            box.addEventListener('change', function () {
+                if (!box.checked) return;
+                (box.dataset.tools || '').split(',').forEach(function (name) {
+                    const tool = box.form.querySelector('input[name="' + name + '"]');
+                    if (tool) tool.checked = true;
+                });
+            });
+        });
+    </script>
+
+    <script>
         (function removeInjectedExtensionWidgets() {
             const ALLOWED_TAGS = new Set(['HEAD', 'BODY', 'HEADER', 'NAV', 'MAIN', 'SECTION', 'FOOTER', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT']);
             const ALLOWED_IDS = new Set([
                 'fullScreenHeroSection', 'bookingWizardAnchor', 'offlineMsgLauncher', 'offlineMsgPanel',
-                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel', 'liveRefreshBanner'
+                'visayasComingSoonModal', 'changeMyPwPanel', 'manageStaffUsersPanel', 'portalUsersPanel', 'liveRefreshBanner'
             ]);
 
             function isExtensionWidget(el) {
