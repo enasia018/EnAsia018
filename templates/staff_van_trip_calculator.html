@@ -135,12 +135,13 @@ button.sec{background:#0284c7;margin-top:8px;font-size:14px;padding:10px}
 </div>
 
 {% raw %}<script>
-let BASE = { diesel: 83.70, gas91: 70.40, dateStr: 'Default Dec 8, 2026' };
-try{ let s=JSON.parse(localStorage.getItem('vanLuzonBase')||'null'); if(s&&s.diesel) BASE=s; }catch(e){}
+let BASE = { diesel: 82.40, gas91: 66.30, gas95: 69.74, dateStr: 'DOE NCR (Dec 1-7, 2026)' };
+try{ let s=JSON.parse(localStorage.getItem('vanLuzonBaseV2')||'null'); if(s&&s.diesel) BASE=s; }catch(e){}
 
 function currentPrices(){
   let add = parseFloat(document.getElementById('region').value)||0;
-  return { diesel: BASE.diesel+add, gas91: BASE.gas91+add, gas95: BASE.gas91+add+2, add };
+  let g95 = (typeof BASE.gas95 === 'number' && BASE.gas95 > 0) ? BASE.gas95 : (BASE.gas91 + 2);
+  return { diesel: BASE.diesel+add, gas91: BASE.gas91+add, gas95: g95+add, add };
 }
 function refreshBadges(){
   let p = currentPrices();
@@ -198,27 +199,24 @@ function compute(){
 
 async function autoUpdate(manual){
   let st=document.getElementById('status');
-  st.className=''; st.textContent='⏳ Fetching live fuel price...';
-  let urls=['https://api.allorigins.win/get?url='+encodeURIComponent('https://gaswatchph.com/'),
-            'https://api.allorigins.win/raw?url='+encodeURIComponent('https://gaswatchph.com/')];
-  for(let u of urls){
-    try{
-      let r=await fetch(u); if(!r.ok) continue;
-      let txt=await r.text();
-      if(txt.startsWith('{')&&txt.includes('contents')){ try{txt=JSON.parse(txt).contents;}catch(e){} }
-      let mD=txt.match(/average diesel price is[^₱]*₱\s?([0-9]+\.[0-9]+)/i);
-      let mG=txt.match(/unleaded is[^₱]*₱\s?([0-9]+\.[0-9]+)/i);
-      let mDate=txt.match(/As of ([A-Z][a-z]+ \d{1,2}, \d{4})/);
-      if(mD&&mG){
-        BASE.diesel=parseFloat(mD[1]); BASE.gas91=parseFloat(mG[1]);
-        BASE.dateStr=mDate?('Live: '+mDate[1]):('Live: '+new Date().toLocaleDateString());
-        try{localStorage.setItem('vanLuzonBase',JSON.stringify(BASE));}catch(e){}
-        st.className='ok'; st.textContent='🟢 Live NCR base fetched: Diesel ₱'+BASE.diesel.toFixed(2)+' / Gas ₱'+BASE.gas91.toFixed(2)+' • '+BASE.dateStr;
+  st.className=''; st.textContent='⏳ Fetching live NCR fuel price from DOE Philippines (doe.gov.ph)...';
+  try{
+    let r=await fetch('/api/fuel-prices'+(manual?'?refresh=1':''), {credentials:'same-origin'});
+    if(r.ok){
+      let data=await r.json();
+      if(data && data.ok && data.diesel && data.gas91){
+        BASE.diesel=parseFloat(data.diesel);
+        BASE.gas91=parseFloat(data.gas91);
+        BASE.gas95=data.gas95?parseFloat(data.gas95):(BASE.gas91+2);
+        BASE.dateStr=(data.source||'DOE')+' • '+(data.week||'Latest');
+        try{localStorage.setItem('vanLuzonBaseV2',JSON.stringify(BASE));}catch(e){}
+        st.className='ok';
+        st.textContent='🟢 '+data.source+' ('+data.week+'): Diesel ₱'+BASE.diesel.toFixed(2)+' / Gas 91 ₱'+BASE.gas91.toFixed(2)+' / Gas 95 ₱'+BASE.gas95.toFixed(2);
         setFuel(); return;
       }
-    }catch(e){}
-  }
-  st.textContent= manual?'⚠️ Live price not fetched (offline/blocked). Using saved/default. You can enter ₱/L manually.':'⚠️ Offline: using saved/default price. Press 🔄 when online.';
+    }
+  }catch(e){}
+  st.textContent= manual?'⚠️ Live DOE price not fetched right now. Using saved/default. You can enter ₱/L manually.':'⚠️ Offline: using saved/default price. Press 🔄 when online.';
   setFuel();
 }
 compute(); autoUpdate(false);
