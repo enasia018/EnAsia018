@@ -2484,22 +2484,115 @@ def staff_van_schedule():
     vans = Van.query.order_by(Van.name).all()
     van_statuses = {v.id: get_van_display_status(v, all_reservations, today) for v in vans}
     upcoming = []
+    pending_trips = []
     for r in all_reservations:
-        if r.status != "Approved":
-            continue
         period = reservation_period(r)
-        if period is None or period[1] <= today:
-            continue
-        upcoming.append((period[0], period[1] - timedelta(days=1), r))
+        if r.status == "Approved":
+            if period is None or period[1] <= today:
+                continue
+            upcoming.append((period[0], period[1] - timedelta(days=1), r))
+        elif r.status == "Pending":
+            if period is not None and period[1] <= today:
+                continue
+            start_d = period[0] if period else today
+            end_d = (period[1] - timedelta(days=1)) if period else today
+            pending_trips.append((start_d, end_d, r))
     upcoming.sort(key=lambda item: (item[0], item[2].pickup_time or ""))
+    pending_trips.sort(key=lambda item: (item[0], item[2].id), reverse=False)
+    driver_tag = f"Driver Schedule ({user.full_name or user.username})"
     return render_template(
         "staff_van_schedule.html",
         user=user,
         vans=vans,
         van_statuses=van_statuses,
         upcoming=upcoming,
+        pending_trips=pending_trips,
+        driver_tag=driver_tag,
         today=today,
     )
+
+
+@app.route("/staff/van-schedule/add", methods=["POST"])
+def staff_add_van_schedule():
+    user, blocked = _portal_guard("can_van_schedule")
+    if blocked:
+        return blocked
+
+    van_name = (request.form.get("van_name") or "").strip()
+    pickup_date_str = (request.form.get("pickup_date") or "").strip()
+    pickup_time_str = (request.form.get("pickup_time") or "06:00").strip()[:5]
+    pickup_loc = (request.form.get("pickup") or "").strip()[:100]
+    destination = (request.form.get("destination") or "").strip()[:200]
+    dropoff_loc = (request.form.get("dropoff") or destination).strip()[:100]
+    client_name = (request.form.get("client_name") or "").strip()[:100]
+    client_contact = (request.form.get("client_contact") or "").strip()[:50]
+    try:
+        days_int = max(int(request.form.get("days") or 1), 1)
+    except (TypeError, ValueError):
+        days_int = 1
+
+    van_obj = Van.query.filter_by(name=van_name).first()
+    if van_obj is None:
+        flash("Please select a valid van.", "error")
+        return redirect(url_for("staff_van_schedule"))
+    try:
+        start_date = datetime.strptime(pickup_date_str, "%Y-%m-%d").date()
+    except ValueError:
+        flash("Please choose a valid pickup date.", "error")
+        return redirect(url_for("staff_van_schedule"))
+    if not pickup_loc or not destination or not client_name or not client_contact:
+        flash("Please fill in Pickup, Destination, Client Name, and Contact.", "error")
+        return redirect(url_for("staff_van_schedule"))
+
+    conflict = find_reservation_conflict(van_obj.name, start_date, days_int)
+    if conflict is not None:
+        flash(
+            f"{van_obj.name} already has an approved booking overlapping {pickup_date_str} ({days_int} day(s)). "
+            "Please choose another van or date.",
+            "error",
+        )
+        return redirect(url_for("staff_van_schedule"))
+
+    driver_tag = f"Driver Schedule ({user.full_name or user.username})"[:200]
+    new_res = Reservation(
+        name=client_name,
+        address=driver_tag,
+        contact=client_contact,
+        vans=van_obj.name,
+        pickup=pickup_loc,
+        destination=destination,
+        pickup_date=pickup_date_str,
+        pickup_time=pickup_time_str,
+        dropoff=dropoff_loc or destination[:100],
+        days=str(days_int),
+        nights=str(max(days_int - 1, 0)),
+        receipt="",
+        status="Pending",
+    )
+    db.session.add(new_res)
+    db.session.commit()
+    flash(
+        f"Trip schedule submitted for {van_obj.name} on {pickup_date_str} ({days_int} day(s)). "
+        "It is now in the Admin Dashboard waiting for Admin approval.",
+        "success",
+    )
+    return redirect(url_for("staff_van_schedule"))
+
+
+@app.route("/staff/van-schedule/<int:res_id>/cancel", methods=["POST"])
+def staff_cancel_own_pending_schedule(res_id):
+    user, blocked = _portal_guard("can_van_schedule")
+    if blocked:
+        return blocked
+    res = db.session.get(Reservation, res_id)
+    driver_tag = f"Driver Schedule ({user.full_name or user.username})"[:200]
+    if res is None or res.status != "Pending" or res.address != driver_tag:
+        flash("You can only cancel your own pending trip requests.", "error")
+        return redirect(url_for("staff_van_schedule"))
+    db.session.delete(res)
+    db.session.commit()
+    flash("Pending trip request cancelled.", "success")
+    return redirect(url_for("staff_van_schedule"))
 
 
 @app.route("/staff/tours")
@@ -4558,4 +4651,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-08-doe-fuel-v2
+# Live build: 2026-12-09-driver-schedule-v1
