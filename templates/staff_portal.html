@@ -20,7 +20,7 @@
     <a class="tool-card" href="{{ url_for('admin_vans_schedule') if user.is_admin else url_for('staff_van_schedule') }}">
         <div class="tool-icon">🗓️</div>
         <h2>Van Schedule{% if user.is_admin %} (View &amp; Edit){% endif %}</h2>
-        <p>{% if user.is_admin %}View, add, and edit van schedules and availability.{% else %}See which vans are available and the upcoming approved trips.{% endif %}</p>
+        <p>{% if user.is_admin %}View, add, and edit van schedules and availability.{% else %}View van availability and submit your van trip schedule for Admin approval.{% endif %}</p>
     </a>
     {% endif %}
     {% if user.can_tours %}

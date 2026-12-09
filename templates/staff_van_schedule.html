@@ -6,9 +6,92 @@
     {% if user.is_admin %}
     <a href="{{ url_for('admin_vans_schedule') }}" class="btn-primary">✏️ Edit / Manage Van Schedule</a>
     {% else %}
-    <span class="muted">Today: {{ today.strftime('%B %d, %Y') }} • View only</span>
+    <span class="muted">Today: {{ today.strftime('%B %d, %Y') }} • Schedule trips for Admin approval</span>
     {% endif %}
 </div>
+
+<section class="card">
+    <h2>➕ Schedule a Van Trip</h2>
+    <p class="muted" style="margin:-6px 0 14px;">Submit your trip schedule below. It will appear in the <strong>Admin Dashboard</strong> as <strong>Pending</strong> for Administrator approval.</p>
+    <form action="{{ url_for('staff_add_van_schedule') }}" method="POST">
+        <div class="form-grid">
+            <div class="form-field">
+                <label for="van_name">Van *</label>
+                <select id="van_name" name="van_name" required>
+                    <option value="">— Select Van —</option>
+                    {% for v in vans %}
+                    <option value="{{ v.name }}">{{ v.name }}{% if v.plate_number %} ({{ v.plate_number }}){% endif %}{% if v.driver_name %} — {{ v.driver_name }}{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="pickup_date">Pickup Date *</label>
+                <input type="date" id="pickup_date" name="pickup_date" value="{{ today.strftime('%Y-%m-%d') }}" min="{{ today.strftime('%Y-%m-%d') }}" required>
+            </div>
+            <div class="form-field">
+                <label for="pickup_time">Pickup Time *</label>
+                <input type="time" id="pickup_time" name="pickup_time" value="06:00" required>
+            </div>
+            <div class="form-field">
+                <label for="days">Number of Days *</label>
+                <input type="number" id="days" name="days" value="1" min="1" max="30" required>
+            </div>
+            <div class="form-field">
+                <label for="pickup">Pickup Location *</label>
+                <input type="text" id="pickup" name="pickup" placeholder="e.g. Quezon City / NAIA" maxlength="100" required>
+            </div>
+            <div class="form-field">
+                <label for="destination">Destination *</label>
+                <input type="text" id="destination" name="destination" placeholder="e.g. Baguio City / Tagaytay" maxlength="200" required>
+            </div>
+            <div class="form-field">
+                <label for="client_name">Client / Passenger Name *</label>
+                <input type="text" id="client_name" name="client_name" placeholder="e.g. Juan Dela Cruz" maxlength="100" required>
+            </div>
+            <div class="form-field">
+                <label for="client_contact">Client Contact No. *</label>
+                <input type="text" id="client_contact" name="client_contact" placeholder="e.g. 0917-123-4567" maxlength="50" required>
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">Submit Trip Schedule for Admin Approval</button>
+    </form>
+</section>
+
+{% if pending_trips %}
+<section class="card">
+    <h2>⏳ Pending Admin Approval ({{ pending_trips|length }})</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Time</th><th>Van</th><th>Route</th><th>Days</th><th>Client / Submitted By</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for start, end, r in pending_trips %}
+                <tr>
+                    <td>{{ start.strftime('%b %d, %Y') }}{% if end > start %} – {{ end.strftime('%b %d, %Y') }}{% endif %}</td>
+                    <td>{{ r.pickup_time or '—' }}</td>
+                    <td><strong>{{ r.vans }}</strong></td>
+                    <td>{{ r.pickup or '—' }} → {{ r.destination or r.dropoff or '—' }}</td>
+                    <td>{{ r.days }}</td>
+                    <td>
+                        {{ r.name }} <span class="muted">({{ r.contact }})</span>
+                        {% if r.address %}<br><span class="muted">{{ r.address }}</span>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge-amber">Pending Approval</span>
+                        {% if r.address == driver_tag %}
+                        <form action="{{ url_for('staff_cancel_own_pending_schedule', res_id=r.id) }}" method="POST" style="margin-top:6px;" onsubmit="return confirm('Cancel this pending trip request?');">
+                            <button type="submit" class="btn-danger-sm">Cancel</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
 
 <section class="card">
     <h2>Vans</h2>
@@ -40,7 +123,7 @@
 </section>
 
 <section class="card">
-    <h2>Upcoming &amp; Ongoing Trips</h2>
+    <h2>Upcoming &amp; Ongoing Approved Trips</h2>
     <div class="table-wrap">
         <table>
             <thead>
@@ -63,6 +146,9 @@
                         <span class="muted">Manual schedule</span>
                         {% else %}
                         {{ r.name }}<br><span class="muted">{{ r.contact }}</span>
+                        {% if r.address and r.address.startswith('Driver Schedule') %}
+                        <br><span class="muted">{{ r.address }}</span>
+                        {% endif %}
                         {% endif %}
                     </td>
                 </tr>

@@ -1456,7 +1456,12 @@
                         {% for r in reservations %}
                         <tr class="searchable-row">
                             <td><span class="id-badge">#{{ r.id }}</span></td>
-                            <td><strong>{{ r.name }}</strong></td>
+                            <td>
+                                <strong>{{ r.name }}</strong>
+                                {% if r.address and r.address.startswith('Driver Schedule') %}
+                                <br><span class="count-pill" style="margin-top:4px; background:#fef3c7; color:#92400e;">🚐 {{ r.address }}</span>
+                                {% endif %}
+                            </td>
                             <td>{{ r.contact }}</td>
                             <td><strong>{{ r.vans }}</strong></td>
                             <td>{{ r.destination or 'Not provided' }}</td>
