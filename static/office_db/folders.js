@@ -172,7 +172,8 @@ function renderFolderDetail() {
               </div>
             </div>
             <div class="document-actions">
-              <button class="button button-secondary small-button" data-open-doc-id="${text(doc.id)}">Open</button>
+              <button class="button button-secondary small-button" data-open-doc-id="${text(doc.id)}" data-doc-name="${text(doc.original_filename)}">Open</button>
+              <button class="button button-secondary small-button" data-print-doc-id="${text(doc.id)}" data-doc-name="${text(doc.original_filename)}">🖨️ Print</button>
               <button class="button button-secondary small-button" data-download-doc-id="${text(doc.id)}" data-download-name="${text(doc.original_filename)}" style="background:#581318; color:#fff; border-color:#581318;">⬇️ Download</button>
               ${editable ? `
                 <button class="button button-secondary small-button" data-edit-doc-id="${text(doc.id)}">Rename</button>
@@ -225,7 +226,10 @@ function renderFolderDetail() {
   }
 
   for (const btn of panel.querySelectorAll("[data-open-doc-id]")) {
-    btn.addEventListener("click", () => run(() => openFolderDocument(btn.dataset.openDocId, false)));
+    btn.addEventListener("click", () => run(() => openFolderDocument(btn.dataset.openDocId, false, btn.dataset.docName || "document", false)));
+  }
+  for (const btn of panel.querySelectorAll("[data-print-doc-id]")) {
+    btn.addEventListener("click", () => run(() => openFolderDocument(btn.dataset.printDocId, false, btn.dataset.docName || "document", true)));
   }
   for (const btn of panel.querySelectorAll("[data-download-doc-id]")) {
     btn.addEventListener("click", () => run(() => openFolderDocument(btn.dataset.downloadDocId, true, btn.dataset.downloadName)));
@@ -261,22 +265,94 @@ async function downloadFolderZip(folder) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
-async function openFolderDocument(docId, download = false, fallbackName = "document") {
+function renderPrintableFolderPopup(popup, objectUrl, fileName, mimeType, autoPrint = false) {
+  const lowerName = (fileName || "").toLowerCase();
+  const isImage = mimeType.startsWith("image/") || /\.(jpe?g|png|jfif|webp|gif|bmp)$/i.test(lowerName);
+  const isPdf = mimeType.includes("pdf") || /\.pdf$/i.test(lowerName);
+  if (!isImage && !isPdf) {
+    popup.location = objectUrl;
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 120_000);
+    return;
+  }
+  const safeName = text(fileName || "document");
+  const bodyHtml = isImage
+    ? `<div class="viewer-body"><img id="docMedia" src="${objectUrl}" alt="${safeName}"></div>`
+    : `<div class="viewer-body viewer-pdf"><iframe id="docFrame" src="${objectUrl}" title="${safeName}"></iframe></div>`;
+  const printScript = isImage
+    ? `function doPrint(){ window.focus(); window.print(); }
+       ${autoPrint ? `var img=document.getElementById('docMedia'); if(img.complete){ setTimeout(doPrint, 250); } else { img.onload=function(){ setTimeout(doPrint, 250); }; }` : ""}`
+    : `function doPrint(){ var f=document.getElementById('docFrame'); try{ f.contentWindow.focus(); f.contentWindow.print(); } catch(e){ window.focus(); window.print(); } }
+       ${autoPrint ? `var f=document.getElementById('docFrame'); f.onload=function(){ setTimeout(doPrint, 450); };` : ""}`;
+  popup.document.open();
+  popup.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${safeName} — EnAsia Document Viewer</title>
+<style>
+  *{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}
+  html,body{margin:0;padding:0;height:100%;background:#1f1516;color:#fff}
+  .viewer-bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(135deg,#2b0709,#420c10 60%,#581318);border-bottom:2px solid #c9a227}
+  .viewer-title{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55vw}
+  .viewer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .v-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:7px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff}
+  .v-btn:hover{background:rgba(255,255,255,.22)}
+  .v-btn-print{background:#c9a227;color:#2b0709;border-color:#e6c65a}
+  .v-btn-print:hover{background:#e6c65a}
+  .viewer-body{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 54px);padding:16px}
+  .viewer-body img{max-width:100%;max-height:calc(100vh - 86px);object-fit:contain;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  .viewer-pdf{padding:0;height:calc(100vh - 54px)}
+  .viewer-pdf iframe{width:100%;height:100%;border:0;background:#fff}
+  @media print{
+    html,body{background:#fff;height:auto}
+    .viewer-bar{display:none!important}
+    .viewer-body{padding:0;min-height:0;display:block;text-align:center}
+    .viewer-body img{max-width:100%;max-height:98vh;box-shadow:none;border-radius:0}
+  }
+</style>
+</head>
+<body>
+  <div class="viewer-bar">
+    <div class="viewer-title">📄 ${safeName}</div>
+    <div class="viewer-actions">
+      <button type="button" class="v-btn v-btn-print" onclick="doPrint()">🖨️ Print</button>
+      <a class="v-btn" href="${objectUrl}" download="${safeName}">⬇️ Download</a>
+      <button type="button" class="v-btn" onclick="window.close()">✕ Close</button>
+    </div>
+  </div>
+  ${bodyHtml}
+  <script>${printScript}<\/script>
+</body>
+</html>`);
+  popup.document.close();
+  try {
+    popup.addEventListener("beforeunload", () => URL.revokeObjectURL(objectUrl));
+  } catch (e) {}
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 600_000);
+}
+
+async function openFolderDocument(docId, download = false, fallbackName = "document", autoPrint = false) {
   const popup = download ? null : window.open("about:blank", "_blank");
   const query = download ? "?download=1" : "";
   const response = await apiRequest(`/api/folder-documents/${encodeURIComponent(docId)}${query}`, { responseType: "blob" });
-  const objectUrl = URL.createObjectURL(await response.blob());
-  if (popup) {
-    popup.location = objectUrl;
-  } else {
+  const disposition = response.headers.get("content-disposition") || "";
+  const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const fileName = encodedName ? decodeURIComponent(encodedName) : fallbackName;
+  const blob = await response.blob();
+  const mimeType = (blob.type || response.headers.get("content-type") || "").toLowerCase();
+  const objectUrl = URL.createObjectURL(blob);
+  if (download || !popup) {
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = fallbackName;
+    link.download = fileName;
     document.body.append(link);
     link.click();
     link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    return;
   }
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+  renderPrintableFolderPopup(popup, objectUrl, fileName, mimeType, autoPrint);
 }
 
 async function loadFolders() {

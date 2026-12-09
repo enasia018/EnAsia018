@@ -218,22 +218,27 @@ function createBrowserApi() {
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
       return true;
     },
-    async openDocument(id) {
-      const popup = window.open("about:blank", "_blank");
+    async openDocument(id, options = {}) {
+      const { download = false, autoPrint = false, fallbackName = "member-document" } = options;
+      const popup = download ? null : window.open("about:blank", "_blank");
       const response = await request(`/api/documents/${encodeURIComponent(id)}`, { responseType: "blob" });
       const disposition = response.headers.get("content-disposition") || "";
       const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
-      const fileName = encodedName ? decodeURIComponent(encodedName) : "member-document";
-      const objectUrl = URL.createObjectURL(await response.blob());
-      if (popup) {
-        popup.location = objectUrl;
-      } else {
+      const fileName = encodedName ? decodeURIComponent(encodedName) : fallbackName;
+      const blob = await response.blob();
+      const mimeType = (blob.type || response.headers.get("content-type") || "").toLowerCase();
+      const objectUrl = URL.createObjectURL(blob);
+      if (download || !popup) {
         const link = document.createElement("a");
         link.href = objectUrl;
         link.download = fileName;
+        document.body.append(link);
         link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+        return;
       }
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      renderPrintableDocumentPopup(popup, objectUrl, fileName, mimeType, autoPrint);
     },
     previewImport,
     async commitImport() {
@@ -245,6 +250,73 @@ function createBrowserApi() {
       }
     },
   };
+}
+
+function renderPrintableDocumentPopup(popup, objectUrl, fileName, mimeType, autoPrint = false) {
+  const lowerName = (fileName || "").toLowerCase();
+  const isImage = mimeType.startsWith("image/") || /\.(jpe?g|png|jfif|webp|gif|bmp)$/i.test(lowerName);
+  const isPdf = mimeType.includes("pdf") || /\.pdf$/i.test(lowerName);
+  if (!isImage && !isPdf) {
+    popup.location = objectUrl;
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 120_000);
+    return;
+  }
+  const safeName = text(fileName || "document");
+  const bodyHtml = isImage
+    ? `<div class="viewer-body"><img id="docMedia" src="${objectUrl}" alt="${safeName}"></div>`
+    : `<div class="viewer-body viewer-pdf"><iframe id="docFrame" src="${objectUrl}" title="${safeName}"></iframe></div>`;
+  const printScript = isImage
+    ? `function doPrint(){ window.focus(); window.print(); }
+       ${autoPrint ? `var img=document.getElementById('docMedia'); if(img.complete){ setTimeout(doPrint, 250); } else { img.onload=function(){ setTimeout(doPrint, 250); }; }` : ""}`
+    : `function doPrint(){ var f=document.getElementById('docFrame'); try{ f.contentWindow.focus(); f.contentWindow.print(); } catch(e){ window.focus(); window.print(); } }
+       ${autoPrint ? `var f=document.getElementById('docFrame'); f.onload=function(){ setTimeout(doPrint, 450); };` : ""}`;
+  popup.document.open();
+  popup.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${safeName} — EnAsia Document Viewer</title>
+<style>
+  *{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}
+  html,body{margin:0;padding:0;height:100%;background:#1f1516;color:#fff}
+  .viewer-bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(135deg,#2b0709,#420c10 60%,#581318);border-bottom:2px solid #c9a227}
+  .viewer-title{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55vw}
+  .viewer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .v-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:7px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff}
+  .v-btn:hover{background:rgba(255,255,255,.22)}
+  .v-btn-print{background:#c9a227;color:#2b0709;border-color:#e6c65a}
+  .v-btn-print:hover{background:#e6c65a}
+  .viewer-body{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 54px);padding:16px}
+  .viewer-body img{max-width:100%;max-height:calc(100vh - 86px);object-fit:contain;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  .viewer-pdf{padding:0;height:calc(100vh - 54px)}
+  .viewer-pdf iframe{width:100%;height:100%;border:0;background:#fff}
+  @media print{
+    html,body{background:#fff;height:auto}
+    .viewer-bar{display:none!important}
+    .viewer-body{padding:0;min-height:0;display:block;text-align:center}
+    .viewer-body img{max-width:100%;max-height:98vh;box-shadow:none;border-radius:0}
+  }
+</style>
+</head>
+<body>
+  <div class="viewer-bar">
+    <div class="viewer-title">📄 ${safeName}</div>
+    <div class="viewer-actions">
+      <button type="button" class="v-btn v-btn-print" onclick="doPrint()">🖨️ Print</button>
+      <a class="v-btn" href="${objectUrl}" download="${safeName}">⬇️ Download</a>
+      <button type="button" class="v-btn" onclick="window.close()">✕ Close</button>
+    </div>
+  </div>
+  ${bodyHtml}
+  <script>${printScript}<\/script>
+</body>
+</html>`);
+  popup.document.close();
+  try {
+    popup.addEventListener("beforeunload", () => URL.revokeObjectURL(objectUrl));
+  } catch (e) {}
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 600_000);
 }
 
 function showNotice(message, isError = false) {
@@ -396,7 +468,7 @@ function renderDetail(result) {
     <section class="detail-section">
       <div class="section-head"><h3>Documents</h3><div class="section-head-actions">${canEdit ? '<button id="upload-or-button" class="button button-secondary small-button">+ Upload OR</button><button id="upload-cr-button" class="button button-secondary small-button">+ Upload CR</button><button id="upload-document-button" class="button button-secondary small-button">+ Upload document</button>' : ""}<a id="go-to-documents-button" href="${apiBase}/folders?auto=1${member.batch_number ? `&batch=${encodeURIComponent(member.batch_number)}` : ""}" target="_blank" class="button button-primary small-button" style="text-decoration: none; display: inline-flex; align-items: center;">Go to Documents</a></div></div>
       <div class="document-list">${documents.length ? documents.map((document) => `
-        <div class="record"><div><strong>${text(document.document_type)}</strong><small>${text(document.original_filename)}${document.expiry_date ? ` · Expires ${text(document.expiry_date)}` : ""}${document.uploaded ? "" : " · File not uploaded"}</small></div><div class="document-actions">${document.uploaded ? `<button class="button button-secondary small-button" data-document-id="${text(document.id)}">Open</button>` : canEdit ? `<button class="button button-secondary small-button" data-upload-document-id="${text(document.id)}">Attach file</button>` : ""}${canEdit ? `<button class="button button-secondary small-button" data-edit-document-id="${text(document.id)}">Edit</button>${document.uploaded ? `<button class="button button-secondary small-button" data-replace-document-id="${text(document.id)}">Replace file</button>` : ""}<button class="button button-remove small-button" data-delete-document-id="${text(document.id)}">Remove</button>` : ""}</div></div>
+        <div class="record"><div><strong>${text(document.document_type)}</strong><small>${text(document.original_filename)}${document.expiry_date ? ` · Expires ${text(document.expiry_date)}` : ""}${document.uploaded ? "" : " · File not uploaded"}</small></div><div class="document-actions">${document.uploaded ? `<button class="button button-secondary small-button" data-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">Open</button><button class="button button-secondary small-button" data-print-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">🖨️ Print</button><button class="button button-secondary small-button" data-download-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">⬇️ Download</button>` : canEdit ? `<button class="button button-secondary small-button" data-upload-document-id="${text(document.id)}">Attach file</button>` : ""}${canEdit ? `<button class="button button-secondary small-button" data-edit-document-id="${text(document.id)}">Edit</button>${document.uploaded ? `<button class="button button-secondary small-button" data-replace-document-id="${text(document.id)}">Replace file</button>` : ""}<button class="button button-remove small-button" data-delete-document-id="${text(document.id)}">Remove</button>` : ""}</div></div>
       `).join("") : '<p class="muted">No documents uploaded.</p>'}</div>
     </section>`;
   if (canEdit) {
@@ -454,7 +526,13 @@ function renderDetail(result) {
     });
   }
   for (const button of $("#detail-panel").querySelectorAll("[data-document-id]")) {
-    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.documentId)));
+    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.documentId, { fallbackName: button.dataset.docName || "member-document" })));
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-print-document-id]")) {
+    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.printDocumentId, { autoPrint: true, fallbackName: button.dataset.docName || "member-document" })));
+  }
+  for (const button of $("#detail-panel").querySelectorAll("[data-download-document-id]")) {
+    button.addEventListener("click", () => run(() => enasia.openDocument(button.dataset.downloadDocumentId, { download: true, fallbackName: button.dataset.docName || "member-document" }), "Document downloaded."));
   }
   for (const button of $("#detail-panel").querySelectorAll("[data-upload-document-id]")) {
     button.addEventListener("click", () => {
