@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enasia Transport Member Database</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='office_db/styles.css') }}?v=20261123darkcrimson2">
-    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261207pami4"></script>
+    <script defer src="{{ url_for('static', filename='office_db/renderer.js') }}?v=20261209printdl"></script>
   </head>
   <body data-api-base="{{ url_for('office_db.index').rstrip('/') }}" data-logo-url="{{ url_for('static', filename='office_db/enasia-logo.jpg') }}?v=2" data-admin-url="{{ url_for('admin_dashboard') }}">
     <header class="topbar">
@@ -250,7 +250,7 @@
           <label>Username<input name="username" required minlength="3" maxlength="50" autocomplete="off"></label>
           <label>Temporary password<input name="password" type="password" required minlength="6" maxlength="200" autocomplete="new-password"></label>
           <label>Role
-            <select name="role"><option>Editor</option><option>View only</option><option>Admin</option></select>
+            <select name="role"><option>Editor</option><option>View only</option><option>P2P Admin</option><option>Tour Coordinator</option><option>Driver</option><option>Admin</option></select>
           </label>
           <p class="muted">Passwords must be at least 6 characters. Accounts created here can sign in to both the Admin Dashboard and the EnAsia Database System.</p>
           <div class="modal-actions"><button class="button button-primary">Create user</button></div>
