@@ -93,6 +93,7 @@
 </section>
 {% endif %}
 
+{% if user.is_admin or user.is_coordinator %}
 <section class="card">
     <h2>Vans</h2>
     <div class="table-wrap">
@@ -121,6 +122,7 @@
         </table>
     </div>
 </section>
+{% endif %}
 
 <section class="card">
     <h2>Upcoming &amp; Ongoing Approved Trips</h2>
