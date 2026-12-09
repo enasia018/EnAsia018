@@ -93,37 +93,6 @@
 </section>
 {% endif %}
 
-{% if user.is_admin or user.is_coordinator %}
-<section class="card">
-    <h2>Vans</h2>
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr><th>Van</th><th>Plate No.</th><th>Driver</th><th>Status (next 3 days)</th></tr>
-            </thead>
-            <tbody>
-                {% for v in vans %}
-                <tr>
-                    <td><strong>{{ v.name }}</strong></td>
-                    <td>{{ v.plate_number or '—' }}</td>
-                    <td>{{ v.driver_name or '—' }}</td>
-                    <td>
-                        {% if van_statuses[v.id] == 'Available' %}
-                        <span class="badge badge-green">Available</span>
-                        {% else %}
-                        <span class="badge badge-red">Not Available</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="4" class="muted">No vans recorded yet.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</section>
-{% endif %}
-
 <section class="card">
     <h2>Upcoming &amp; Ongoing Approved Trips</h2>
     <div class="table-wrap">
