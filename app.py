@@ -474,6 +474,42 @@ class StaffPortalUser(db.Model):
         return " & ".join(roles) or "No role"
 
 
+class SalesInvoice(db.Model):
+    """Digital Sales Invoice records for EnAsia Tourist Transport Services, Inc."""
+    __tablename__ = "sales_invoice"
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_number = db.Column(db.String(40), unique=True, nullable=False)
+    invoice_date = db.Column(db.String(20), nullable=False)
+    due_date = db.Column(db.String(20), nullable=False)
+    client_name = db.Column(db.String(200), nullable=False)
+    client_phone = db.Column(db.String(80), nullable=True)
+    client_email = db.Column(db.String(120), nullable=True)
+    client_address = db.Column(db.String(300), nullable=True)
+    payment_acct_number = db.Column(db.String(80), nullable=True)
+    payment_acct_name = db.Column(db.String(120), nullable=True)
+    payment_bank_branch = db.Column(db.String(150), nullable=True)
+    service_title = db.Column(db.String(150), nullable=False, default="VAN SERVICE")
+    trip_dates = db.Column(db.String(150), nullable=True)
+    trip_route = db.Column(db.String(200), nullable=True)
+    trip_duration = db.Column(db.String(100), nullable=True)
+    inclusions = db.Column(db.Text, nullable=True)
+    exclusions = db.Column(db.Text, nullable=True)
+    unit_price = db.Column(db.Float, nullable=False, default=0.0)
+    quantity = db.Column(db.Integer, nullable=False, default=1)
+    subtotal = db.Column(db.Float, nullable=False, default=0.0)
+    vat_enabled = db.Column(db.Boolean, nullable=False, default=True)
+    vat_amount = db.Column(db.Float, nullable=False, default=0.0)
+    others_amount = db.Column(db.Float, nullable=False, default=0.0)
+    total_amount = db.Column(db.Float, nullable=False, default=0.0)
+    terms = db.Column(db.Text, nullable=True)
+    signatory_name = db.Column(db.String(120), nullable=True)
+    signatory_title = db.Column(db.String(80), nullable=True)
+    company_tin = db.Column(db.String(80), nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="Unpaid")
+    created_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.String(40), nullable=True)
+
+
 def generate_next_member_code():
     try:
         return generate_next_office_member_code()
@@ -4630,6 +4666,188 @@ def admin_finances_delete_tx(tx_id):
     return redirect(url_for("admin_van_finances", van_id=van_id, month=month_filter or None))
 
 
+# ---------------------------------------------------------------------------
+# Digital Sales Invoice Generator (/admin/invoices)
+# ---------------------------------------------------------------------------
+DEFAULT_INVOICE_INCLUSIONS = "Vehicle\nFuel & Toll Fees\nPassenger Insurance\nProfessional Driver"
+DEFAULT_INVOICE_EXCLUSIONS = "Driver's Meal & Accommodation\nParking Fees"
+DEFAULT_INVOICE_TERMS = (
+    "Please send down payment within 2 days of receiving this invoice. "
+    "Balance is payable upon pickup."
+)
+
+
+def _next_sales_invoice_number():
+    max_num = 1200
+    for inv in SalesInvoice.query.with_entities(SalesInvoice.invoice_number).all():
+        m = re.search(r"(\d+)", inv[0] or "")
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+    return f"#{max_num + 1:05d}"
+
+
+def _format_invoice_date_display(iso_str):
+    try:
+        dt = datetime.strptime((iso_str or "").strip(), "%Y-%m-%d")
+        return dt.strftime("%d %b, %Y").lstrip("0")
+    except Exception:
+        return (iso_str or "").strip()
+
+
+@app.route("/admin/invoices")
+def admin_invoices():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    today = datetime.now(BUSINESS_TIMEZONE).date()
+    edit_id = request.args.get("edit", type=int)
+    editing = db.session.get(SalesInvoice, edit_id) if edit_id else None
+    invoices = SalesInvoice.query.order_by(SalesInvoice.id.desc()).all()
+    return render_template(
+        "admin_invoices.html",
+        invoices=invoices,
+        editing=editing,
+        next_invoice_number=_next_sales_invoice_number(),
+        default_invoice_date=today.strftime("%Y-%m-%d"),
+        default_due_date=(today + timedelta(days=2)).strftime("%Y-%m-%d"),
+        default_inclusions=DEFAULT_INVOICE_INCLUSIONS,
+        default_exclusions=DEFAULT_INVOICE_EXCLUSIONS,
+        default_terms=DEFAULT_INVOICE_TERMS,
+        current_username=session.get("admin_username", "admin"),
+        current_role=session.get("admin_role", "Admin"),
+    )
+
+
+@app.route("/admin/invoices/save", methods=["POST"])
+def admin_save_invoice():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    inv_id = request.form.get("invoice_id", type=int)
+    invoice_number = (request.form.get("invoice_number") or "").strip()[:40] or _next_sales_invoice_number()
+    if not invoice_number.startswith("#") and invoice_number.isdigit():
+        invoice_number = f"#{invoice_number}"
+    client_name = (request.form.get("client_name") or "").strip()[:200]
+    if not client_name:
+        flash("Client / Company Name is required.", "error")
+        return redirect(url_for("admin_invoices"))
+
+    try:
+        unit_price = max(float(request.form.get("unit_price") or 0), 0.0)
+    except (TypeError, ValueError):
+        unit_price = 0.0
+    try:
+        quantity = max(int(request.form.get("quantity") or 1), 1)
+    except (TypeError, ValueError):
+        quantity = 1
+    try:
+        others_amount = max(float(request.form.get("others_amount") or 0), 0.0)
+    except (TypeError, ValueError):
+        others_amount = 0.0
+
+    vat_enabled = request.form.get("vat_enabled") == "on"
+    subtotal = round(unit_price * quantity, 2)
+    vat_amount = round(subtotal * 0.12, 2) if vat_enabled else 0.0
+    total_amount = round(subtotal + vat_amount + others_amount, 2)
+
+    existing_same_no = SalesInvoice.query.filter(
+        db.func.lower(SalesInvoice.invoice_number) == invoice_number.lower()
+    ).first()
+    if existing_same_no and existing_same_no.id != inv_id:
+        flash(f"Invoice number {invoice_number} already exists. Please use a unique number.", "error")
+        return redirect(url_for("admin_invoices", edit=inv_id) if inv_id else url_for("admin_invoices"))
+
+    inv = db.session.get(SalesInvoice, inv_id) if inv_id else SalesInvoice()
+    if inv is None:
+        inv = SalesInvoice()
+
+    today_str = datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d")
+    inv.invoice_number = invoice_number
+    inv.invoice_date = (request.form.get("invoice_date") or today_str).strip()[:20]
+    inv.due_date = (request.form.get("due_date") or inv.invoice_date).strip()[:20]
+    inv.client_name = client_name
+    inv.client_phone = (request.form.get("client_phone") or "").strip()[:80] or None
+    inv.client_email = (request.form.get("client_email") or "").strip()[:120] or None
+    inv.client_address = (request.form.get("client_address") or "").strip()[:300] or None
+    inv.payment_acct_number = (request.form.get("payment_acct_number") or "").strip()[:80] or None
+    inv.payment_acct_name = (request.form.get("payment_acct_name") or "").strip()[:120] or None
+    inv.payment_bank_branch = (request.form.get("payment_bank_branch") or "").strip()[:150] or None
+    inv.service_title = (request.form.get("service_title") or "VAN SERVICE").strip()[:150]
+    inv.trip_dates = (request.form.get("trip_dates") or "").strip()[:150] or None
+    inv.trip_route = (request.form.get("trip_route") or "").strip()[:200] or None
+    inv.trip_duration = (request.form.get("trip_duration") or "").strip()[:100] or None
+    inv.inclusions = (request.form.get("inclusions") or "").strip() or None
+    inv.exclusions = (request.form.get("exclusions") or "").strip() or None
+    inv.unit_price = unit_price
+    inv.quantity = quantity
+    inv.subtotal = subtotal
+    inv.vat_enabled = vat_enabled
+    inv.vat_amount = vat_amount
+    inv.others_amount = others_amount
+    inv.total_amount = total_amount
+    inv.terms = (request.form.get("terms") or "").strip() or None
+    inv.signatory_name = (request.form.get("signatory_name") or "MAE ASIATICO").strip()[:120]
+    inv.signatory_title = (request.form.get("signatory_title") or "MANAGER").strip()[:80]
+    inv.company_tin = (request.form.get("company_tin") or "").strip()[:80] or None
+    inv.status = (request.form.get("status") or inv.status or "Unpaid").strip()[:30]
+    if not inv.id:
+        inv.created_by = session.get("admin_username", "admin")
+        inv.created_at = datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %I:%M %p")
+        db.session.add(inv)
+    db.session.commit()
+    flash(f"Saved Sales Invoice {inv.invoice_number} for {inv.client_name}.", "success")
+    return redirect(url_for("admin_view_invoice", invoice_id=inv.id))
+
+
+@app.route("/admin/invoices/<int:invoice_id>")
+def admin_view_invoice(invoice_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    inv = db.session.get(SalesInvoice, invoice_id)
+    if inv is None:
+        flash("Sales Invoice not found.", "error")
+        return redirect(url_for("admin_invoices"))
+    inclusions_list = [ln.strip() for ln in (inv.inclusions or "").splitlines() if ln.strip()]
+    exclusions_list = [ln.strip() for ln in (inv.exclusions or "").splitlines() if ln.strip()]
+    return render_template(
+        "admin_invoice_print.html",
+        inv=inv,
+        invoice_date_display=_format_invoice_date_display(inv.invoice_date),
+        due_date_display=_format_invoice_date_display(inv.due_date),
+        inclusions_list=inclusions_list,
+        exclusions_list=exclusions_list,
+        current_role=session.get("admin_role", "Admin"),
+    )
+
+
+@app.route("/admin/invoices/<int:invoice_id>/status", methods=["POST"])
+def admin_update_invoice_status(invoice_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    inv = db.session.get(SalesInvoice, invoice_id)
+    if inv is None:
+        flash("Sales Invoice not found.", "error")
+        return redirect(url_for("admin_invoices"))
+    new_status = (request.form.get("status") or "Paid").strip()
+    if new_status not in ("Unpaid", "Paid", "Cancelled"):
+        new_status = "Unpaid"
+    inv.status = new_status
+    db.session.commit()
+    flash(f"Invoice {inv.invoice_number} marked as {new_status}.", "success")
+    return redirect(request.referrer or url_for("admin_invoices"))
+
+
+@app.route("/admin/invoices/<int:invoice_id>/delete", methods=["POST"])
+def admin_delete_invoice(invoice_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    inv = db.session.get(SalesInvoice, invoice_id)
+    if inv is not None:
+        num = inv.invoice_number
+        db.session.delete(inv)
+        db.session.commit()
+        flash(f"Deleted Sales Invoice {num}.", "success")
+    return redirect(url_for("admin_invoices"))
+
+
 @app.route("/admin/logout")
 def admin_logout():
     session.pop("logged_in", None)
@@ -4651,4 +4869,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-09-driver-schedule-v2
+# Live build: 2026-12-10-sales-invoice-v1
