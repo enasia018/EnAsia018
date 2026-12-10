@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Sales Invoice - EnAsia Admin</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; background: #f5f1ee; color: #231717; }
+        .topbar {
+            background: linear-gradient(135deg, #2b0709 0%, #420c10 60%, #581318 100%);
+            color: #fff; padding: 14px 22px; display: flex; align-items: center;
+            justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 3px solid #c9a227;
+        }
+        .topbar h1 { margin: 0; font-size: 20px; }
+        .topbar small { display: block; color: #e6c65a; font-size: 11px; letter-spacing: 0.7px; text-transform: uppercase; }
+        .top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .top-btn {
+            color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.35);
+            border-radius: 7px; padding: 7px 12px; font-size: 13px; font-weight: 600;
+        }
+        .top-btn:hover { background: rgba(255,255,255,.14); }
+        .main { max-width: 1220px; margin: 0 auto; padding: 22px 16px 48px; }
+        .notice { padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; font-weight: 600; font-size: 14px; }
+        .notice-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .notice-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .card {
+            background: #fff; border: 1px solid #e6dad5; border-radius: 12px;
+            padding: 20px; margin-bottom: 22px; box-shadow: 0 4px 14px rgba(66,12,16,.06);
+        }
+        .card h2 { margin: 0 0 14px; font-size: 18px; color: #420c10; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        label { display: block; font-size: 12px; font-weight: 700; color: #4b2d2f; margin-bottom: 5px; }
+        input[type="text"], input[type="email"], input[type="date"], input[type="number"], select, textarea {
+            width: 100%; padding: 9px 11px; border: 1px solid #d4c3be; border-radius: 7px;
+            background: #fffdfb; font-size: 14px; color: #231717; font-family: inherit;
+        }
+        textarea { min-height: 92px; resize: vertical; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #68181f; box-shadow: 0 0 0 3px rgba(201,162,39,.25); }
+        .section-sub { font-size: 12px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: #9a730c; margin: 16px 0 10px; border-bottom: 1px solid #efe6e2; padding-bottom: 4px; }
+        .totals-preview {
+            background: #2b0709; color: #fff; border-radius: 10px; padding: 14px 18px;
+            display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between;
+            margin: 14px 0 16px; border: 1px solid #c9a227;
+        }
+        .totals-preview .t-item small { display: block; font-size: 11px; color: #e6c65a; text-transform: uppercase; }
+        .totals-preview .t-item strong { font-size: 18px; }
+        .totals-preview .t-grand strong { font-size: 22px; color: #facc15; }
+        .btn {
+            display: inline-block; padding: 10px 16px; border-radius: 7px; font-size: 14px; font-weight: 700;
+            text-decoration: none; cursor: pointer; border: 1px solid transparent;
+        }
+        .btn-primary { background: linear-gradient(135deg, #420c10, #68181f); color: #fff; border-color: rgba(212,175,55,.55); }
+        .btn-primary:hover { background: linear-gradient(135deg, #541015, #7d1d26); }
+        .btn-secondary { background: #f3ece8; color: #3d2425; border-color: #d4c3be; }
+        .btn-green { background: #16a34a; color: #fff; }
+        .btn-danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #efe6e2; vertical-align: middle; }
+        th { background: #faf5f2; color: #5b3a3c; font-size: 12px; text-transform: uppercase; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .badge-paid { background: #dcfce7; color: #166534; }
+        .badge-unpaid { background: #fef3c7; color: #92400e; }
+        .badge-cancelled { background: #fee2e2; color: #991b1b; }
+        .actions-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .check-inline { display: flex; align-items: center; gap: 8px; margin-top: 24px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .check-inline input { width: auto; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <small>EnAsia Tourist Transport Services, Inc.</small>
+            <h1>🧾 Digital Sales Invoice Generator</h1>
+        </div>
+        <div class="top-actions">
+            <span class="top-btn" style="cursor:default;">👤 {{ current_username }} ({{ current_role }})</span>
+            <a class="top-btn" href="{{ url_for('admin_dashboard') }}">← Back to Admin Dashboard</a>
+            <a class="top-btn" href="{{ url_for('admin_logout') }}">Logout</a>
+        </div>
+    </header>
+
+    <main class="main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="notice notice-{{ 'error' if category == 'error' else 'success' }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% if current_role != 'View only' %}
+        <section class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h2 style="margin:0;">{{ '✏️ Edit Sales Invoice ' ~ editing.invoice_number if editing else '➕ Create New Sales Invoice' }}</h2>
+                {% if editing %}
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('admin_invoices') }}">✕ Cancel Edit (Create New)</a>
+                {% endif %}
+            </div>
+
+            <form action="{{ url_for('admin_save_invoice') }}" method="POST" id="invoiceForm">
+                {% if editing %}<input type="hidden" name="invoice_id" value="{{ editing.id }}">{% endif %}
+
+                <div class="section-sub">Invoice Details</div>
+                <div class="grid">
+                    <div>
+                        <label>Invoice No. *</label>
+                        <input type="text" name="invoice_number" value="{{ editing.invoice_number if editing else next_invoice_number }}" required>
+                    </div>
+                    <div>
+                        <label>Invoice Date *</label>
+                        <input type="date" name="invoice_date" value="{{ editing.invoice_date if editing else default_invoice_date }}" required>
+                    </div>
+                    <div>
+                        <label>Due Date *</label>
+                        <input type="date" name="due_date" value="{{ editing.due_date if editing else default_due_date }}" required>
+                    </div>
+                    <div>
+                        <label>Status</label>
+                        {% set st = editing.status if editing else 'Unpaid' %}
+                        <select name="status">
+                            <option value="Unpaid" {{ 'selected' if st == 'Unpaid' }}>Unpaid</option>
+                            <option value="Paid" {{ 'selected' if st == 'Paid' }}>Paid</option>
+                            <option value="Cancelled" {{ 'selected' if st == 'Cancelled' }}>Cancelled</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="section-sub">Invoice To (Client Details)</div>
+                <div class="grid">
+                    <div>
+                        <label>Client / Company Name *</label>
+                        <input type="text" name="client_name" placeholder="e.g. AYALA PROPERTY MANAGEMENT" value="{{ editing.client_name if editing else '' }}" required>
+                    </div>
+                    <div>
+                        <label>Phone</label>
+                        <input type="text" name="client_phone" placeholder="e.g. 0995-973-6615" value="{{ editing.client_phone or '' if editing else '' }}">
+                    </div>
+                    <div>
+                        <label>Email (optional)</label>
+                        <input type="email" name="client_email" placeholder="client@company.com" value="{{ editing.client_email or '' if editing else '' }}">
+                    </div>
+                    <div>
+                        <label>Address</label>
+                        <input type="text" name="client_address" placeholder="e.g. 2F, APMC, MSE Bldg., Ayala Ave., Makati City" value="{{ editing.client_address or '' if editing else '' }}">
+                    </div>
+                </div>
+
+                <div class="section-sub">Trip &amp; Pricing Details</div>
+                <div class="grid">
+                    <div>
+                        <label>Service Description *</label>
+                        <input type="text" name="service_title" value="{{ editing.service_title if editing else 'VAN SERVICE' }}" required>
+                    </div>
+                    <div>
+                        <label>Trip Date(s)</label>
+                        <input type="text" name="trip_dates" placeholder="e.g. December 19 to 20, 2026" value="{{ editing.trip_dates or '' if editing else '' }}">
+                    </div>
+                    <div>
+                        <label>Route</label>
+                        <input type="text" name="trip_route" placeholder="e.g. Makati to Baguio" value="{{ editing.trip_route or '' if editing else '' }}">
+                    </div>
+                    <div>
+                        <label>Duration</label>
+                        <input type="text" name="trip_duration" placeholder="e.g. 2 days & 1 night" value="{{ editing.trip_duration or '' if editing else '' }}">
+                    </div>
+                </div>
+
+                <div class="grid">
+                    <div>
+                        <label>Unit Price (₱) *</label>
+                        <input type="number" id="unitPrice" name="unit_price" step="0.01" min="0" value="{{ '%.2f'|format(editing.unit_price) if editing else '16000.00' }}" required>
+                    </div>
+                    <div>
+                        <label>Quantity (Vans) *</label>
+                        <input type="number" id="qty" name="quantity" min="1" value="{{ editing.quantity if editing else 1 }}" required>
+                    </div>
+                    <div>
+                        <label>Others / Extra Fees (₱)</label>
+                        <input type="number" id="othersAmt" name="others_amount" step="0.01" min="0" value="{{ '%.2f'|format(editing.others_amount) if editing else '0.00' }}">
+                    </div>
+                    <div>
+                        <label class="check-inline">
+                            <input type="checkbox" id="vatEnabled" name="vat_enabled" {{ 'checked' if (editing.vat_enabled if editing else True) }}>
+                            Include 12% VAT
+                        </label>
+                    </div>
+                </div>
+
+                <div class="totals-preview">
+                    <div class="t-item"><small>Sub-total</small><strong id="prevSub">₱0.00</strong></div>
+                    <div class="t-item"><small>12% VAT</small><strong id="prevVat">₱0.00</strong></div>
+                    <div class="t-item"><small>Others</small><strong id="prevOthers">₱0.00</strong></div>
+                    <div class="t-item t-grand"><small>Total</small><strong id="prevTotal">₱0.00</strong></div>
+                </div>
+
+                <div class="grid-2">
+                    <div>
+                        <label>Rental Inclusions (one per line)</label>
+                        <textarea name="inclusions">{{ editing.inclusions if editing and editing.inclusions is not none else default_inclusions }}</textarea>
+                    </div>
+                    <div>
+                        <label>Exclusions (one per line)</label>
+                        <textarea name="exclusions">{{ editing.exclusions if editing and editing.exclusions is not none else default_exclusions }}</textarea>
+                    </div>
+                </div>
+
+                <div class="section-sub">Payment Method, Terms &amp; Signatory</div>
+                <div class="grid">
+                    <div>
+                        <label>Account Number</label>
+                        <input type="text" name="payment_acct_number" value="{{ editing.payment_acct_number if editing else '007350487298' }}">
+                    </div>
+                    <div>
+                        <label>Account Name</label>
+                        <input type="text" name="payment_acct_name" value="{{ editing.payment_acct_name if editing else 'Gabriel L. Asiatico' }}">
+                    </div>
+                    <div>
+                        <label>Bank Branch</label>
+                        <input type="text" name="payment_bank_branch" value="{{ editing.payment_bank_branch if editing else 'Eastwest Novaliches-Gulod' }}">
+                    </div>
+                    <div>
+                        <label>Company TIN (optional)</label>
+                        <input type="text" name="company_tin" placeholder="Leave blank if not needed" value="{{ editing.company_tin or '' if editing else '' }}">
+                    </div>
+                </div>
+
+                <div class="grid">
+                    <div style="grid-column: span 2;">
+                        <label>Terms and Conditions</label>
+                        <input type="text" name="terms" value="{{ editing.terms if editing and editing.terms is not none else default_terms }}">
+                    </div>
+                    <div>
+                        <label>Signatory Name</label>
+                        <input type="text" name="signatory_name" value="{{ editing.signatory_name if editing else 'MAE ASIATICO' }}">
+                    </div>
+                    <div>
+                        <label>Signatory Title</label>
+                        <input type="text" name="signatory_title" value="{{ editing.signatory_title if editing else 'MANAGER' }}">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">💾 Save &amp; Preview Printable Sales Invoice</button>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <h2>📂 Saved Sales Invoices ({{ invoices|length }})</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Invoice No.</th>
+                            <th>Date</th>
+                            <th>Client</th>
+                            <th>Trip / Route</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inv in invoices %}
+                        <tr>
+                            <td><strong>{{ inv.invoice_number }}</strong></td>
+                            <td>{{ inv.invoice_date }}<br><small style="color:#7a6966;">Due: {{ inv.due_date }}</small></td>
+                            <td><strong>{{ inv.client_name }}</strong>{% if inv.client_phone %}<br><small style="color:#7a6966;">{{ inv.client_phone }}</small>{% endif %}</td>
+                            <td>{{ inv.service_title }}{% if inv.trip_route %}<br><small style="color:#7a6966;">{{ inv.trip_route }}{% if inv.trip_dates %} · {{ inv.trip_dates }}{% endif %}</small>{% endif %}</td>
+                            <td><strong>₱{{ '{:,.2f}'.format(inv.total_amount) }}</strong>{% if inv.vat_enabled %}<br><small style="color:#7a6966;">incl. 12% VAT</small>{% endif %}</td>
+                            <td>
+                                <span class="badge {{ 'badge-paid' if inv.status == 'Paid' else ('badge-cancelled' if inv.status == 'Cancelled' else 'badge-unpaid') }}">{{ inv.status }}</span>
+                            </td>
+                            <td>
+                                <div class="actions-row">
+                                    <a class="btn btn-primary btn-sm" href="{{ url_for('admin_view_invoice', invoice_id=inv.id) }}" target="_blank">🖨️ View / Print PDF</a>
+                                    {% if current_role != 'View only' %}
+                                    <a class="btn btn-secondary btn-sm" href="{{ url_for('admin_invoices', edit=inv.id) }}">✏️ Edit</a>
+                                    <form action="{{ url_for('admin_update_invoice_status', invoice_id=inv.id) }}" method="POST" style="display:inline;">
+                                        <input type="hidden" name="status" value="{{ 'Unpaid' if inv.status == 'Paid' else 'Paid' }}">
+                                        <button type="submit" class="btn btn-green btn-sm">{{ 'Mark Unpaid' if inv.status == 'Paid' else '✓ Mark Paid' }}</button>
+                                    </form>
+                                    <form action="{{ url_for('admin_delete_invoice', invoice_id=inv.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete Sales Invoice {{ inv.invoice_number | e }}?');">
+                                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" style="color:#7a6966; text-align:center; padding:24px;">No sales invoices yet. Fill out the form above to generate your first Digital Sales Invoice.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function initTotals() {
+            const p = document.getElementById('unitPrice');
+            const q = document.getElementById('qty');
+            const o = document.getElementById('othersAmt');
+            const v = document.getElementById('vatEnabled');
+            if (!p) return;
+            const fmt = (n) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            function calc() {
+                const sub = Math.max(parseFloat(p.value) || 0, 0) * Math.max(parseInt(q.value, 10) || 1, 1);
+                const vat = v.checked ? sub * 0.12 : 0;
+                const oth = Math.max(parseFloat(o.value) || 0, 0);
+                document.getElementById('prevSub').textContent = fmt(sub);
+                document.getElementById('prevVat').textContent = fmt(vat);
+                document.getElementById('prevOthers').textContent = fmt(oth);
+                document.getElementById('prevTotal').textContent = fmt(sub + vat + oth);
+            }
+            [p, q, o, v].forEach(el => el.addEventListener('input', calc));
+            v.addEventListener('change', calc);
+            calc();
+        })();
+    </script>
+</body>
+</html>
