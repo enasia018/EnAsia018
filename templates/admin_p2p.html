@@ -764,30 +764,9 @@
                     <h3>🚏 Point-to-Point Routes — Origin, Destination &amp; Drop-Off Dropdowns</h3>
                     <span class="count-pill">{{ p2p_routes | length }} routes</span>
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <form action="{{ url_for('admin_recalculate_p2p_fares') }}" method="POST" style="margin:0;">
-                        <button type="submit" class="btn btn-approve btn-sm" title="Fetch latest weekly DOE fuel prices and recalculate all Auto Fuel-Adjusted P2P routes">
-                            🔄 Refresh DOE Fuel &amp; Recalculate Fares
-                        </button>
-                    </form>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="const box=document.getElementById('inlineAddRouteBoxP2P'); box.style.display=box.style.display==='none'?'block':'none';">
-                        ➕ Add New Route
-                    </button>
-                </div>
-            </div>
-
-            <!-- Live DOE Weekly Fuel Price Banner (shared with Van Trip Calculator) -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; margin-bottom:14px; background:#0f172a; color:#fff; border-radius:10px; border-left:5px solid #c9a227; font-size:0.84rem;">
-                <div>
-                    <strong style="color:#facc15;">⛽ Weekly DOE Fuel Link (Van Trip Calculator):</strong>
-                    <span>Diesel <strong>₱{{ '%.2f' | format((live_fuel.diesel if live_fuel else 82.40)) }}/L</strong></span> &bull;
-                    <span>Gas 91 <strong>₱{{ '%.2f' | format((live_fuel.gas91 if live_fuel else 66.30)) }}/L</strong></span> &bull;
-                    <span>Gas 95 <strong>₱{{ '%.2f' | format((live_fuel.gas95 if live_fuel else 69.74)) }}/L</strong></span>
-                    <span style="color:#94a3b8; margin-left:6px;">({{ live_fuel.source if live_fuel else 'DOE NCR' }} &bull; {{ live_fuel.week if live_fuel else 'Latest' }})</span>
-                </div>
-                <div style="color:#bae6fd; font-size:0.78rem;">
-                    Auto-priced routes round up to nearest <strong>₱10</strong> &amp; update automatically when fuel changes.
-                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="const box=document.getElementById('inlineAddRouteBoxP2P'); box.style.display=box.style.display==='none'?'block':'none';">
+                    ➕ Add New Route
+                </button>
             </div>
 
             <!-- Inline Add Route Form right inside Point-to-Point Routes Section -->
@@ -833,56 +812,6 @@
                             <input type="text" name="terminal_address" placeholder="e.g. Eton Centris Station Terminal, Quezon City">
                         </label>
                     </div>
-                    <div style="padding:12px 14px; background:#fff; border:1px dashed #c9a227; border-radius:8px;" class="p2p-calc-group">
-                        <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:800; color:#420c10; cursor:pointer; margin-bottom:8px;">
-                            <input type="checkbox" name="auto_fuel_pricing" value="1" class="calc-toggle" style="width:auto;" onchange="p2pPreviewCalc(this)">
-                            🧮 Auto-Adjust Seat Fare from Van Trip Calculator (Weekly DOE Fuel, rounded up to nearest ₱10)
-                        </label>
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap:8px;">
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Trip Distance (km)
-                                <input type="number" step="0.1" name="distance_km" value="0" placeholder="e.g. 250" oninput="p2pPreviewCalc(this)">
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Van km/L
-                                <input type="number" step="0.1" name="fuel_kml" value="9.5" oninput="p2pPreviewCalc(this)">
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Fuel Type
-                                <select name="fuel_type" onchange="p2pPreviewCalc(this)">
-                                    <option value="diesel" selected>Diesel</option>
-                                    <option value="gas91">Gas 91</option>
-                                    <option value="gas95">Gas 95</option>
-                                </select>
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Luzon Region Add-on
-                                <select name="region_addon" onchange="p2pPreviewCalc(this)">
-                                    <option value="0">NCR (+₱0)</option>
-                                    <option value="1">CALABARZON / C. Luzon (+₱1)</option>
-                                    <option value="2">North Luzon / Baguio (+₱2)</option>
-                                    <option value="2.5">South Luzon / Bicol (+₱2.50)</option>
-                                </select>
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Toll + Parking (₱)
-                                <input type="number" step="1" name="toll_fee" value="0" oninput="p2pPreviewCalc(this)">
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Driver Fee (₱)
-                                <input type="number" step="1" name="driver_fee" value="0" oninput="p2pPreviewCalc(this)">
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Van Rental / Profit (₱)
-                                <input type="number" step="1" name="rental_profit" value="0" oninput="p2pPreviewCalc(this)">
-                            </label>
-                            <label style="font-size:0.72rem; font-weight:700; color:#3d2425;">
-                                Target Seats (÷)
-                                <input type="number" step="1" min="1" name="target_seats" value="12" oninput="p2pPreviewCalc(this)">
-                            </label>
-                        </div>
-                        <div class="p2p-calc-preview" style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#166534;"></div>
-                    </div>
                     <div>
                         <button type="submit" class="btn btn-primary">+ Save New Point-to-Point Route</button>
                     </div>
@@ -903,18 +832,6 @@
                             <td><span class="id-badge">#{{ rt.id }}</span></td>
                             <td>
                                 <form action="{{ url_for('admin_edit_p2p_route', route_id=rt.id) }}" method="POST" style="display:grid; gap:8px;">
-                                    <input type="hidden" name="has_calc_fields" value="1">
-                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                        {% if rt.auto_fuel_pricing %}
-                                        <span style="display:inline-block; background:#dcfce7; color:#166534; font-size:0.72rem; font-weight:800; padding:3px 10px; border-radius:999px;">
-                                            ⚡ Auto Fuel-Adjusted{% if rt.last_fuel_price %} (₱{{ '%.2f' | format(rt.last_fuel_price) }}/L{% if rt.last_fuel_week %} • {{ rt.last_fuel_week }}{% endif %}){% endif %}
-                                        </span>
-                                        {% else %}
-                                        <span style="display:inline-block; background:#f1f5f9; color:#475569; font-size:0.72rem; font-weight:700; padding:3px 10px; border-radius:999px;">
-                                            Manual Fixed Fare
-                                        </span>
-                                        {% endif %}
-                                    </div>
                                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
                                         <label style="font-size:0.72rem; font-weight:700; color:var(--muted);">
                                             Origin Terminal
@@ -958,61 +875,6 @@
                                             <input type="text" name="terminal_address" value="{{ rt.terminal_address or '' }}">
                                         </label>
                                     </div>
-                                    <details {{ 'open' if rt.auto_fuel_pricing else '' }} style="padding:10px 12px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px;" class="p2p-calc-group">
-                                        <summary style="cursor:pointer; font-size:0.78rem; font-weight:800; color:#1e293b;">
-                                            🧮 Van Trip Calculator Auto-Pricing Settings ({{ 'ON — Weekly DOE Fuel' if rt.auto_fuel_pricing else 'OFF — click to configure' }})
-                                        </summary>
-                                        <div style="margin-top:8px;">
-                                            <label style="display:flex; align-items:center; gap:8px; font-size:0.78rem; font-weight:800; color:#166534; cursor:pointer; margin-bottom:8px;">
-                                                <input type="checkbox" name="auto_fuel_pricing" value="1" class="calc-toggle" style="width:auto;" {{ 'checked' if rt.auto_fuel_pricing else '' }} onchange="p2pPreviewCalc(this)">
-                                                Enable Automatic Weekly Fuel Adjustment (replaces Seat Fare above using formula below, rounded up to nearest ₱10)
-                                            </label>
-                                            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:8px;">
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Distance (km)
-                                                    <input type="number" step="0.1" name="distance_km" value="{{ rt.distance_km or 0 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Van km/L
-                                                    <input type="number" step="0.1" name="fuel_kml" value="{{ rt.fuel_kml or 9.5 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Fuel Type
-                                                    <select name="fuel_type" onchange="p2pPreviewCalc(this)">
-                                                        <option value="diesel" {{ 'selected' if (rt.fuel_type or 'diesel') == 'diesel' else '' }}>Diesel</option>
-                                                        <option value="gas91" {{ 'selected' if rt.fuel_type == 'gas91' else '' }}>Gas 91</option>
-                                                        <option value="gas95" {{ 'selected' if rt.fuel_type == 'gas95' else '' }}>Gas 95</option>
-                                                    </select>
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Region Add-on
-                                                    <select name="region_addon" onchange="p2pPreviewCalc(this)">
-                                                        <option value="0" {{ 'selected' if (rt.region_addon or 0) == 0 else '' }}>NCR (+₱0)</option>
-                                                        <option value="1" {{ 'selected' if rt.region_addon == 1 else '' }}>CALABARZON/C.Luzon (+₱1)</option>
-                                                        <option value="2" {{ 'selected' if rt.region_addon == 2 else '' }}>North Luzon/Baguio (+₱2)</option>
-                                                        <option value="2.5" {{ 'selected' if rt.region_addon == 2.5 else '' }}>South Luzon/Bicol (+₱2.50)</option>
-                                                    </select>
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Toll + Parking (₱)
-                                                    <input type="number" step="1" name="toll_fee" value="{{ rt.toll_fee or 0 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Driver Fee (₱)
-                                                    <input type="number" step="1" name="driver_fee" value="{{ rt.driver_fee or 0 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Rental / Profit (₱)
-                                                    <input type="number" step="1" name="rental_profit" value="{{ rt.rental_profit or 0 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                                <label style="font-size:0.71rem; font-weight:700; color:var(--muted);">
-                                                    Target Seats (÷)
-                                                    <input type="number" step="1" min="1" name="target_seats" value="{{ rt.target_seats or 12 }}" oninput="p2pPreviewCalc(this)">
-                                                </label>
-                                            </div>
-                                            <div class="p2p-calc-preview" style="margin-top:8px; font-size:0.77rem; font-weight:700; color:#166534;"></div>
-                                        </div>
-                                    </details>
                                     <div>
                                         <button type="submit" class="btn btn-primary btn-sm">💾 Save Route Changes</button>
                                     </div>
@@ -1452,62 +1314,5 @@
         })();
     </script>
 
-    <script>
-        (function() {
-            const LIVE_FUEL = {
-                diesel: {{ (live_fuel.diesel if live_fuel else 82.40) | float }},
-                gas91: {{ (live_fuel.gas91 if live_fuel else 66.30) | float }},
-                gas95: {{ (live_fuel.gas95 if live_fuel else 69.74) | float }}
-            };
-            window.p2pPreviewCalc = function(el) {
-                const grp = el.closest('.p2p-calc-group');
-                if (!grp) return;
-                const preview = grp.querySelector('.p2p-calc-preview');
-                const form = grp.closest('form');
-                const toggle = grp.querySelector('.calc-toggle');
-                const km = parseFloat((grp.querySelector('[name="distance_km"]') || {}).value) || 0;
-                const kml = Math.max(parseFloat((grp.querySelector('[name="fuel_kml"]') || {}).value) || 9.5, 1);
-                const fuelType = ((grp.querySelector('[name="fuel_type"]') || {}).value || 'diesel').toLowerCase();
-                const addon = parseFloat((grp.querySelector('[name="region_addon"]') || {}).value) || 0;
-                const toll = parseFloat((grp.querySelector('[name="toll_fee"]') || {}).value) || 0;
-                const driver = parseFloat((grp.querySelector('[name="driver_fee"]') || {}).value) || 0;
-                const rental = parseFloat((grp.querySelector('[name="rental_profit"]') || {}).value) || 0;
-                const seats = Math.max(parseInt((grp.querySelector('[name="target_seats"]') || {}).value, 10) || 12, 1);
-
-                if (km <= 0) {
-                    if (preview) preview.textContent = toggle && toggle.checked
-                        ? '⚠️ Enter Trip Distance (km) > 0 to auto-calculate fare.'
-                        : '';
-                    return;
-                }
-                const basePrice = LIVE_FUEL[fuelType] || LIVE_FUEL.diesel;
-                const effPrice = basePrice + addon;
-                const liters = km / kml;
-                const fuelCost = liters * effPrice;
-                const totalTrip = fuelCost + toll + driver + rental;
-                const rawSeat = totalTrip / seats;
-                const roundedSeat = Math.ceil(rawSeat / 10) * 10;
-
-                if (preview) {
-                    preview.textContent =
-                        'Live Calc Preview: ' + liters.toFixed(1) + ' L × ₱' + effPrice.toFixed(2) +
-                        ' = ₱' + fuelCost.toFixed(0) + ' fuel + ₱' + (toll + driver + rental).toFixed(0) +
-                        ' costs = ₱' + totalTrip.toFixed(0) + ' total ÷ ' + seats + ' seats = ₱' +
-                        rawSeat.toFixed(2) + ' → Rounded Seat Fare: ₱' + roundedSeat.toFixed(2);
-                }
-                if (toggle && toggle.checked && form) {
-                    const fareInput = form.querySelector('[name="fare_per_seat"]');
-                    if (fareInput) fareInput.value = roundedSeat.toFixed(2);
-                }
-            };
-            document.addEventListener('DOMContentLoaded', function() {
-                document.querySelectorAll('.p2p-calc-group .calc-toggle').forEach(function(cb) {
-                    if (cb.checked) window.p2pPreviewCalc(cb);
-                });
-            });
-        })();
-    </script>
-
 </body>
-<!-- deploy-trigger: p2p-fuel-calc 2026-12-12 -->
 </html>
