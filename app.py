@@ -1,5 +1,6 @@
 import csv
 import json
+import math
 import os
 import re
 import smtplib
@@ -388,6 +389,18 @@ class P2PRoute(db.Model):
     terminal_address = db.Column(db.String(250), nullable=True, default="EnAsia Main Terminal")
     seat_capacity = db.Column(db.Integer, nullable=False, default=14)
     status = db.Column(db.String(40), nullable=False, default="Active")
+    # Van Trip Calculator auto-pricing fields (weekly DOE fuel price sync)
+    auto_fuel_pricing = db.Column(db.Boolean, nullable=False, default=False)
+    distance_km = db.Column(db.Float, nullable=False, default=0.0)
+    fuel_kml = db.Column(db.Float, nullable=False, default=9.5)
+    fuel_type = db.Column(db.String(20), nullable=False, default="diesel")
+    region_addon = db.Column(db.Float, nullable=False, default=0.0)
+    toll_fee = db.Column(db.Float, nullable=False, default=0.0)
+    driver_fee = db.Column(db.Float, nullable=False, default=0.0)
+    rental_profit = db.Column(db.Float, nullable=False, default=0.0)
+    target_seats = db.Column(db.Integer, nullable=False, default=12)
+    last_fuel_price = db.Column(db.Float, nullable=True)
+    last_fuel_week = db.Column(db.String(80), nullable=True)
 
 
 class P2PBooking(db.Model):
@@ -670,6 +683,38 @@ with app.app_context():
     with db.engine.begin() as connection:
         if "sender_phone" not in p2p_msg_columns:
             connection.execute(text("ALTER TABLE p2p_message ADD COLUMN sender_phone VARCHAR(60)"))
+
+    p2p_route_columns = {
+        column["name"] for column in inspect(db.engine).get_columns("p2p_route")
+    }
+    is_pg = db.engine.dialect.name == "postgresql"
+    p2p_new_cols = [
+        ("auto_fuel_pricing", "BOOLEAN NOT NULL DEFAULT FALSE" if is_pg else "BOOLEAN NOT NULL DEFAULT 0"),
+        ("distance_km", "DOUBLE PRECISION NOT NULL DEFAULT 0" if is_pg else "FLOAT NOT NULL DEFAULT 0"),
+        ("fuel_kml", "DOUBLE PRECISION NOT NULL DEFAULT 9.5" if is_pg else "FLOAT NOT NULL DEFAULT 9.5"),
+        ("fuel_type", "VARCHAR(20) NOT NULL DEFAULT 'diesel'"),
+        ("region_addon", "DOUBLE PRECISION NOT NULL DEFAULT 0" if is_pg else "FLOAT NOT NULL DEFAULT 0"),
+        ("toll_fee", "DOUBLE PRECISION NOT NULL DEFAULT 0" if is_pg else "FLOAT NOT NULL DEFAULT 0"),
+        ("driver_fee", "DOUBLE PRECISION NOT NULL DEFAULT 0" if is_pg else "FLOAT NOT NULL DEFAULT 0"),
+        ("rental_profit", "DOUBLE PRECISION NOT NULL DEFAULT 0" if is_pg else "FLOAT NOT NULL DEFAULT 0"),
+        ("target_seats", "INTEGER NOT NULL DEFAULT 12"),
+        ("last_fuel_price", "DOUBLE PRECISION" if is_pg else "FLOAT"),
+        ("last_fuel_week", "VARCHAR(80)"),
+    ]
+    for col_name, col_def in p2p_new_cols:
+        if col_name not in p2p_route_columns:
+            try:
+                with db.engine.begin() as connection:
+                    if is_pg:
+                        connection.execute(
+                            text(f"ALTER TABLE p2p_route ADD COLUMN IF NOT EXISTS {col_name} {col_def}")
+                        )
+                    else:
+                        connection.execute(
+                            text(f"ALTER TABLE p2p_route ADD COLUMN {col_name} {col_def}")
+                        )
+            except Exception:
+                pass
 
     van_columns = {column["name"] for column in inspect(db.engine).get_columns("van")}
     with db.engine.begin() as connection:
@@ -2072,6 +2117,7 @@ def admin_dashboard():
         van.id: get_van_display_status(van, all_reservations)
         for van in all_vans
     }
+    live_fuel, _ = _sync_auto_p2p_fares(force_refresh=False)
     all_p2p_routes = P2PRoute.query.order_by(P2PRoute.destination, P2PRoute.origin).all()
     all_p2p_bookings = P2PBooking.query.order_by(P2PBooking.id.desc()).all()
     all_p2p_messages = P2PMessage.query.order_by(P2PMessage.id.desc()).all()
@@ -2099,6 +2145,7 @@ def admin_dashboard():
         p2p_bookings=all_p2p_bookings,
         p2p_bookings_parsed=p2p_bookings_parsed,
         p2p_messages=all_p2p_messages,
+        live_fuel=live_fuel,
         current_username=session.get("admin_username", "admin"),
         current_role=session.get("admin_role", "Admin"),
         initial_live_status=build_admin_live_status(),
@@ -2754,18 +2801,25 @@ def _fetch_gaswatch_fallback():
     }
 
 
-@app.route("/api/fuel-prices")
-def api_fuel_prices():
-    if current_portal_user() is None and not session.get("logged_in"):
-        return jsonify({"ok": False, "error": "unauthorized"}), 401
-    force_refresh = request.args.get("refresh") == "1"
+_DEFAULT_FUEL_DATA = {
+    "ok": False,
+    "source": "Saved Default (DOE NCR)",
+    "week": "Latest",
+    "diesel": 82.40,
+    "gas91": 66.30,
+    "gas95": 69.74,
+}
+
+
+def _get_live_fuel_prices(force_refresh=False):
+    """Fetch & cache weekly DOE NCR fuel prices (30-min TTL) with GasWatchPH & default fallback."""
     now = time.time()
     if (
         not force_refresh
         and _FUEL_PRICE_CACHE["data"] is not None
         and (now - _FUEL_PRICE_CACHE["ts"]) < 1800
     ):
-        return jsonify(_FUEL_PRICE_CACHE["data"])
+        return _FUEL_PRICE_CACHE["data"]
 
     data = None
     try:
@@ -2780,10 +2834,79 @@ def api_fuel_prices():
     if data is not None:
         _FUEL_PRICE_CACHE["ts"] = now
         _FUEL_PRICE_CACHE["data"] = data
-        return jsonify(data)
+        return data
     if _FUEL_PRICE_CACHE["data"] is not None:
-        return jsonify(_FUEL_PRICE_CACHE["data"])
-    return jsonify({"ok": False, "error": "Could not fetch live fuel prices"}), 502
+        return _FUEL_PRICE_CACHE["data"]
+    return dict(_DEFAULT_FUEL_DATA)
+
+
+def _compute_p2p_calc_fare(route, fuel_data=None):
+    """Compute per-seat P2P fare using the Van Trip Calculator formula, rounded UP to the nearest ₱10."""
+    if fuel_data is None:
+        fuel_data = _get_live_fuel_prices(force_refresh=False)
+    fuel_type = (getattr(route, "fuel_type", None) or "diesel").strip().lower()
+    base_price = float(fuel_data.get(fuel_type) or fuel_data.get("diesel") or 82.40)
+    region_addon = float(getattr(route, "region_addon", 0.0) or 0.0)
+    effective_price = base_price + region_addon
+
+    km = float(getattr(route, "distance_km", 0.0) or 0.0)
+    kml = max(float(getattr(route, "fuel_kml", 9.5) or 9.5), 1.0)
+    liters = km / kml
+    fuel_cost = liters * effective_price
+    toll = float(getattr(route, "toll_fee", 0.0) or 0.0)
+    driver = float(getattr(route, "driver_fee", 0.0) or 0.0)
+    rental = float(getattr(route, "rental_profit", 0.0) or 0.0)
+    total_trip = fuel_cost + toll + driver + rental
+
+    target_seats = max(int(getattr(route, "target_seats", 12) or getattr(route, "seat_capacity", 14) or 12), 1)
+    raw_per_seat = total_trip / target_seats
+    rounded_fare = float(math.ceil(raw_per_seat / 10.0) * 10) if raw_per_seat > 0 else float(route.fare_per_seat or 0.0)
+    return {
+        "fare_per_seat": rounded_fare,
+        "raw_per_seat": round(raw_per_seat, 2),
+        "fuel_price": round(effective_price, 2),
+        "liters": round(liters, 2),
+        "fuel_cost": round(fuel_cost, 2),
+        "total_trip": round(total_trip, 2),
+        "week": str(fuel_data.get("week") or "Latest")[:80],
+    }
+
+
+def _sync_auto_p2p_fares(force_refresh=False):
+    """Recalculate fare_per_seat for all P2P routes with auto_fuel_pricing=True."""
+    fuel_data = _get_live_fuel_prices(force_refresh=force_refresh)
+    auto_routes = P2PRoute.query.filter_by(auto_fuel_pricing=True).all()
+    updated_count = 0
+    for rt in auto_routes:
+        if float(rt.distance_km or 0.0) <= 0:
+            continue
+        calc = _compute_p2p_calc_fare(rt, fuel_data)
+        new_fare = calc["fare_per_seat"]
+        new_price = calc["fuel_price"]
+        new_week = calc["week"]
+        if (
+            abs(float(rt.fare_per_seat or 0.0) - new_fare) > 0.001
+            or rt.last_fuel_price != new_price
+            or rt.last_fuel_week != new_week
+        ):
+            rt.fare_per_seat = new_fare
+            rt.last_fuel_price = new_price
+            rt.last_fuel_week = new_week
+            updated_count += 1
+    if updated_count > 0:
+        db.session.commit()
+    return fuel_data, updated_count
+
+
+@app.route("/api/fuel-prices")
+def api_fuel_prices():
+    if current_portal_user() is None and not session.get("logged_in"):
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    force_refresh = request.args.get("refresh") == "1"
+    data = _get_live_fuel_prices(force_refresh=force_refresh)
+    if data.get("ok"):
+        return jsonify(data)
+    return jsonify({"ok": False, "error": "Could not fetch live fuel prices", "fallback": data}), 502
 
 
 @app.route("/admin/members")
@@ -3786,6 +3909,17 @@ def _serialize_p2p_route(r):
         "terminal_address": r.terminal_address or "EnAsia Terminal",
         "seat_capacity": int(r.seat_capacity or 14),
         "status": r.status or "Active",
+        "auto_fuel_pricing": bool(getattr(r, "auto_fuel_pricing", False)),
+        "distance_km": float(getattr(r, "distance_km", 0.0) or 0.0),
+        "fuel_kml": float(getattr(r, "fuel_kml", 9.5) or 9.5),
+        "fuel_type": getattr(r, "fuel_type", "diesel") or "diesel",
+        "region_addon": float(getattr(r, "region_addon", 0.0) or 0.0),
+        "toll_fee": float(getattr(r, "toll_fee", 0.0) or 0.0),
+        "driver_fee": float(getattr(r, "driver_fee", 0.0) or 0.0),
+        "rental_profit": float(getattr(r, "rental_profit", 0.0) or 0.0),
+        "target_seats": int(getattr(r, "target_seats", 12) or 12),
+        "last_fuel_price": getattr(r, "last_fuel_price", None),
+        "last_fuel_week": getattr(r, "last_fuel_week", None) or "",
     }
 
 
@@ -3807,6 +3941,7 @@ def _get_occupied_seats(route_id, departure_date, departure_time):
 
 @app.route("/point-to-point")
 def point_to_point_page():
+    _sync_auto_p2p_fares(force_refresh=False)
     active_routes = P2PRoute.query.filter_by(status="Active").order_by(
         P2PRoute.destination, P2PRoute.origin
     ).all()
@@ -3851,6 +3986,7 @@ def api_p2p_occupied_seats():
 
 @app.route("/point-to-point/book", methods=["POST"])
 def submit_p2p_booking():
+    _sync_auto_p2p_fares(force_refresh=False)
     route_id = request.form.get("route_id", type=int)
     route = db.session.get(P2PRoute, route_id) if route_id else None
     if route is None or route.status != "Active":
@@ -4000,6 +4136,7 @@ def upload_p2p_receipt(booking_ref):
 def admin_p2p_dashboard():
     if not session.get("logged_in"):
         return redirect(url_for("admin_login"))
+    live_fuel, _ = _sync_auto_p2p_fares(force_refresh=False)
     all_p2p_routes = P2PRoute.query.order_by(P2PRoute.origin, P2PRoute.destination).all()
     all_p2p_bookings = P2PBooking.query.order_by(P2PBooking.id.desc()).all()
     p2p_bookings_parsed = []
@@ -4031,10 +4168,26 @@ def admin_p2p_dashboard():
         total_revenue=total_revenue,
         approved_count=approved_count,
         pending_count=pending_count,
+        live_fuel=live_fuel,
         current_username=session.get("admin_username", "admin"),
         current_role=session.get("admin_role", "Admin"),
         initial_live_status=build_admin_live_status(),
     )
+
+
+@app.route("/admin/p2p/recalculate-fares", methods=["POST"])
+def admin_recalculate_p2p_fares():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    fuel_data, updated_count = _sync_auto_p2p_fares(force_refresh=True)
+    diesel_val = float(fuel_data.get("diesel") or 0.0)
+    week_str = fuel_data.get("week") or "Latest"
+    src_str = fuel_data.get("source") or "DOE"
+    flash(
+        f"Fuel synced ({src_str} • {week_str}: Diesel ₱{diesel_val:.2f}/L). Updated {updated_count} auto-priced P2P route(s).",
+        "success",
+    )
+    return redirect(request.referrer or url_for("admin_p2p_dashboard"))
 
 
 @app.route("/admin/p2p/route/add", methods=["POST"])
@@ -4052,6 +4205,18 @@ def admin_add_p2p_route():
     van_label = request.form.get("van_label", "").strip() or "EnAsia Tourist Van (14-Seater)"
     terminal_address = request.form.get("terminal_address", "").strip() or "EnAsia Main Terminal"
 
+    auto_fuel_pricing = request.form.get("auto_fuel_pricing") in ("1", "on", "true", "True")
+    distance_km = request.form.get("distance_km", type=float) or 0.0
+    fuel_kml = request.form.get("fuel_kml", type=float) or 9.5
+    fuel_type = (request.form.get("fuel_type", "diesel") or "diesel").strip().lower()[:20]
+    if fuel_type not in ("diesel", "gas91", "gas95"):
+        fuel_type = "diesel"
+    region_addon = request.form.get("region_addon", type=float) or 0.0
+    toll_fee = request.form.get("toll_fee", type=float) or 0.0
+    driver_fee = request.form.get("driver_fee", type=float) or 0.0
+    rental_profit = request.form.get("rental_profit", type=float) or 0.0
+    target_seats = request.form.get("target_seats", type=int) or 12
+
     if not origin or not destination:
         flash("Origin and Destination are required for a Point-to-Point route.", "error")
         return redirect(request.referrer or url_for("admin_p2p_dashboard"))
@@ -4067,10 +4232,29 @@ def admin_add_p2p_route():
         terminal_address=terminal_address[:250],
         seat_capacity=14,
         status="Active",
+        auto_fuel_pricing=auto_fuel_pricing,
+        distance_km=max(distance_km, 0.0),
+        fuel_kml=max(fuel_kml, 1.0),
+        fuel_type=fuel_type,
+        region_addon=max(region_addon, 0.0),
+        toll_fee=max(toll_fee, 0.0),
+        driver_fee=max(driver_fee, 0.0),
+        rental_profit=max(rental_profit, 0.0),
+        target_seats=max(target_seats, 1),
     )
+    if new_route.auto_fuel_pricing and new_route.distance_km > 0:
+        calc = _compute_p2p_calc_fare(new_route)
+        new_route.fare_per_seat = calc["fare_per_seat"]
+        new_route.last_fuel_price = calc["fuel_price"]
+        new_route.last_fuel_week = calc["week"]
+
     db.session.add(new_route)
     db.session.commit()
-    flash(f"Added Point-to-Point Route: {origin} → {destination} (₱{fare_per_seat:,.2f}/seat).", "success")
+    mode_note = " [Auto Fuel-Adjusted]" if new_route.auto_fuel_pricing else ""
+    flash(
+        f"Added Point-to-Point Route: {origin} → {destination} (₱{new_route.fare_per_seat:,.2f}/seat){mode_note}.",
+        "success",
+    )
     return redirect(request.referrer or url_for("admin_p2p_dashboard"))
 
 
@@ -4096,8 +4280,44 @@ def admin_edit_p2p_route(route_id):
     rt.van_label = request.form.get("van_label", rt.van_label or "").strip()[:120]
     rt.terminal_address = request.form.get("terminal_address", rt.terminal_address or "").strip()[:250]
     rt.status = request.form.get("status", rt.status or "Active").strip()
+
+    # Only update calculator fields when submitted from a form containing calculator controls
+    if "has_calc_fields" in request.form:
+        rt.auto_fuel_pricing = request.form.get("auto_fuel_pricing") in ("1", "on", "true", "True")
+        km_val = request.form.get("distance_km", type=float)
+        if km_val is not None:
+            rt.distance_km = max(km_val, 0.0)
+        kml_val = request.form.get("fuel_kml", type=float)
+        if kml_val is not None:
+            rt.fuel_kml = max(kml_val, 1.0)
+        ft_val = (request.form.get("fuel_type") or rt.fuel_type or "diesel").strip().lower()[:20]
+        if ft_val in ("diesel", "gas91", "gas95"):
+            rt.fuel_type = ft_val
+        reg_val = request.form.get("region_addon", type=float)
+        if reg_val is not None:
+            rt.region_addon = max(reg_val, 0.0)
+        toll_val = request.form.get("toll_fee", type=float)
+        if toll_val is not None:
+            rt.toll_fee = max(toll_val, 0.0)
+        drv_val = request.form.get("driver_fee", type=float)
+        if drv_val is not None:
+            rt.driver_fee = max(drv_val, 0.0)
+        rent_val = request.form.get("rental_profit", type=float)
+        if rent_val is not None:
+            rt.rental_profit = max(rent_val, 0.0)
+        seats_val = request.form.get("target_seats", type=int)
+        if seats_val is not None:
+            rt.target_seats = max(seats_val, 1)
+
+        if rt.auto_fuel_pricing and rt.distance_km > 0:
+            calc = _compute_p2p_calc_fare(rt)
+            rt.fare_per_seat = calc["fare_per_seat"]
+            rt.last_fuel_price = calc["fuel_price"]
+            rt.last_fuel_week = calc["week"]
+
     db.session.commit()
-    flash(f"Updated Point-to-Point route: {rt.origin} → {rt.destination}.", "success")
+    mode_note = f" (Auto-computed: ₱{rt.fare_per_seat:,.2f}/seat)" if rt.auto_fuel_pricing else ""
+    flash(f"Updated Point-to-Point route: {rt.origin} → {rt.destination}{mode_note}.", "success")
     return redirect(request.referrer or url_for("admin_p2p_dashboard"))
 
 
