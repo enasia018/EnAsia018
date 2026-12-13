@@ -19,6 +19,13 @@ function text(value) {
   })[ch]);
 }
 
+function formatDateMDY(value) {
+  if (!value) return "";
+  const s = String(value).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : s;
+}
+
 function formatBytes(bytes) {
   const b = Number(bytes || 0);
   if (b < 1024) return `${b} B`;
@@ -168,7 +175,7 @@ function renderFolderDetail() {
               <div class="doc-badge-ext${isPdf ? " pdf" : ""}">${text(ext)}</div>
               <div style="min-width: 0;">
                 <span class="doc-title">${text(doc.title)}</span>
-                <span class="doc-sub">${text(doc.original_filename)} · ${formatBytes(doc.size_bytes)} · Uploaded ${text((doc.created_at || "").slice(0, 10))}${doc.notes ? ` · ${text(doc.notes)}` : ""}</span>
+                <span class="doc-sub">${text(doc.original_filename)} · ${formatBytes(doc.size_bytes)} · Uploaded ${text(formatDateMDY((doc.created_at || "").slice(0, 10)))}${doc.notes ? ` · ${text(doc.notes)}` : ""}</span>
               </div>
             </div>
             <div class="document-actions">

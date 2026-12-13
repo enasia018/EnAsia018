@@ -319,6 +319,15 @@ function renderPrintableDocumentPopup(popup, objectUrl, fileName, mimeType, auto
   setTimeout(() => URL.revokeObjectURL(objectUrl), 600_000);
 }
 
+function formatDateMDY(value) {
+  if (!value) return "";
+  const s = String(value).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(s);
+  if (!m) return s;
+  const rest = (m[4] || "").trim();
+  return `${m[2]}/${m[3]}/${m[1]}` + (rest && !rest.startsWith("T") ? ` ${rest}` : "");
+}
+
 function showNotice(message, isError = false) {
   const notice = $("#notice");
   notice.textContent = message;
@@ -423,7 +432,7 @@ function renderDetail(result) {
     ["Chassis number", member.chassis_number],
     ["Franchise case", member.franchise_case_number],
     ["Batch number", member.batch_number],
-    ["Franchise start date", member.franchise_start_date],
+    ["Franchise start date", formatDateMDY(member.franchise_start_date)],
     ["Monthly dues", money(member.monthly_dues_amount)],
     ["Due day", member.due_day || ""],
     ["MOA status", member.moa_status],
@@ -453,7 +462,7 @@ function renderDetail(result) {
       <div class="section-head"><h3>Payments and fees</h3>${canEdit ? '<button id="add-payment-button" class="button button-secondary small-button">+ Record payment</button>' : ""}</div>
       <div class="summary-row">${paymentSummary}</div>
       <div class="payment-list">${payments.length ? payments.map((payment) => `
-        <div class="record"><div><strong>${text(payment.payment_type)}${payment.payment_purpose ? ` · ${text(payment.payment_purpose)}` : ""}${payment.period_covered ? ` · ${text(payment.period_covered)}` : ""}</strong><small>${text(payment.payment_date || "Date not recorded")}${payment.receipt_number ? ` · AR ${text(payment.receipt_number)}` : ""}${payment.voucher ? ` · Voucher ${text(payment.voucher)}` : ""}${payment.balance !== null && payment.balance !== undefined ? ` · Balance ${money(payment.balance)}` : ""}${payment.payment_method ? ` · ${text(payment.payment_method)}` : ""}${payment.receipt_document_id ? ` · Receipt: ${text(payment.receipt_filename || "attached")}` : ""}</small></div><span class="record-amount">${money(payment.amount)}</span>${(payment.receipt_document_id || canEdit) ? `<div class="record-actions">${payment.receipt_document_id ? `<button class="button button-secondary small-button" data-payment-receipt-id="${text(payment.receipt_document_id)}">View receipt</button>` : `<button class="button button-secondary small-button" data-attach-payment-id="${text(payment.id)}">+ Receipt</button>`}${canEdit ? `<button class="button button-secondary small-button" data-payment-id="${text(payment.id)}">Edit</button><button class="button button-secondary small-button" data-delete-payment-id="${text(payment.id)}">Delete</button>` : ""}</div>` : ""}</div>
+        <div class="record"><div><strong>${text(payment.payment_type)}${payment.payment_purpose ? ` · ${text(payment.payment_purpose)}` : ""}${payment.period_covered ? ` · ${text(payment.period_covered)}` : ""}</strong><small>${text(formatDateMDY(payment.payment_date) || "Date not recorded")}${payment.receipt_number ? ` · AR ${text(payment.receipt_number)}` : ""}${payment.voucher ? ` · Voucher ${text(payment.voucher)}` : ""}${payment.balance !== null && payment.balance !== undefined ? ` · Balance ${money(payment.balance)}` : ""}${payment.payment_method ? ` · ${text(payment.payment_method)}` : ""}${payment.receipt_document_id ? ` · Receipt: ${text(payment.receipt_filename || "attached")}` : ""}</small></div><span class="record-amount">${money(payment.amount)}</span>${(payment.receipt_document_id || canEdit) ? `<div class="record-actions">${payment.receipt_document_id ? `<button class="button button-secondary small-button" data-payment-receipt-id="${text(payment.receipt_document_id)}">View receipt</button>` : `<button class="button button-secondary small-button" data-attach-payment-id="${text(payment.id)}">+ Receipt</button>`}${canEdit ? `<button class="button button-secondary small-button" data-payment-id="${text(payment.id)}">Edit</button><button class="button button-secondary small-button" data-delete-payment-id="${text(payment.id)}">Delete</button>` : ""}</div>` : ""}</div>
       `).join("") : '<p class="muted">No payments recorded.</p>'}</div>
     </section>
     <section class="detail-section">
@@ -468,7 +477,7 @@ function renderDetail(result) {
     <section class="detail-section">
       <div class="section-head"><h3>Documents</h3><div class="section-head-actions">${canEdit ? '<button id="upload-or-button" class="button button-secondary small-button">+ Upload OR</button><button id="upload-cr-button" class="button button-secondary small-button">+ Upload CR</button><button id="upload-document-button" class="button button-secondary small-button">+ Upload document</button>' : ""}<a id="go-to-documents-button" href="${apiBase}/folders?auto=1${member.batch_number ? `&batch=${encodeURIComponent(member.batch_number)}` : ""}" target="_blank" class="button button-primary small-button" style="text-decoration: none; display: inline-flex; align-items: center;">Go to Documents</a></div></div>
       <div class="document-list">${documents.length ? documents.map((document) => `
-        <div class="record"><div><strong>${text(document.document_type)}</strong><small>${text(document.original_filename)}${document.expiry_date ? ` · Expires ${text(document.expiry_date)}` : ""}${document.uploaded ? "" : " · File not uploaded"}</small></div><div class="document-actions">${document.uploaded ? `<button class="button button-secondary small-button" data-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">Open</button><button class="button button-secondary small-button" data-print-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">🖨️ Print</button><button class="button button-secondary small-button" data-download-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">⬇️ Download</button>` : canEdit ? `<button class="button button-secondary small-button" data-upload-document-id="${text(document.id)}">Attach file</button>` : ""}${canEdit ? `<button class="button button-secondary small-button" data-edit-document-id="${text(document.id)}">Edit</button>${document.uploaded ? `<button class="button button-secondary small-button" data-replace-document-id="${text(document.id)}">Replace file</button>` : ""}<button class="button button-remove small-button" data-delete-document-id="${text(document.id)}">Remove</button>` : ""}</div></div>
+        <div class="record"><div><strong>${text(document.document_type)}</strong><small>${text(document.original_filename)}${document.expiry_date ? ` · Expires ${text(formatDateMDY(document.expiry_date))}` : ""}${document.uploaded ? "" : " · File not uploaded"}</small></div><div class="document-actions">${document.uploaded ? `<button class="button button-secondary small-button" data-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">Open</button><button class="button button-secondary small-button" data-print-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">🖨️ Print</button><button class="button button-secondary small-button" data-download-document-id="${text(document.id)}" data-doc-name="${text(document.original_filename)}">⬇️ Download</button>` : canEdit ? `<button class="button button-secondary small-button" data-upload-document-id="${text(document.id)}">Attach file</button>` : ""}${canEdit ? `<button class="button button-secondary small-button" data-edit-document-id="${text(document.id)}">Edit</button>${document.uploaded ? `<button class="button button-secondary small-button" data-replace-document-id="${text(document.id)}">Replace file</button>` : ""}<button class="button button-remove small-button" data-delete-document-id="${text(document.id)}">Remove</button>` : ""}</div></div>
       `).join("") : '<p class="muted">No documents uploaded.</p>'}</div>
     </section>`;
   if (canEdit) {
@@ -569,7 +578,7 @@ async function loadUsers() {
     <div class="record" style="flex-wrap: wrap;">
       <div>
         <strong>${text(user.username)}</strong>
-        <small>Created ${text(user.created_at.slice(0, 10))}</small>
+        <small>Created ${text(formatDateMDY((user.created_at || "").slice(0, 10)))}</small>
       </div>
       <div class="record-actions" style="align-items: center;">
         <select class="small-button" data-role-user-id="${text(user.id)}" style="width: auto; padding: 4px 8px;">
