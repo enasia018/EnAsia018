@@ -336,7 +336,7 @@
                             </td>
                             <td>
                                 <strong>{{ tour.tour_package }}</strong>
-                                <span class="meta-line">🗓️ Date: {{ tour.tour_date }} · 👥 Pax: <strong>{{ tour.pax }}</strong></span>
+                                <span class="meta-line">🗓️ Date: {{ tour.tour_date | fmt_date }} · 👥 Pax: <strong>{{ tour.pax }}</strong></span>
                             </td>
                             <td>
                                 <span class="status-badge {{ 'status-approved' if tour.status == 'Approved' else ('status-info' if 'Receipt' in (tour.status or '') else 'status-pending') }}">

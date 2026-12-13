@@ -660,7 +660,7 @@
                     {% if selected_van.schedule_date or selected_van.schedule_note %}
                         <div class="rental-trip-row" style="border-left: 4px solid var(--teal-primary);">
                             <div class="rental-trip-info">
-                                <strong>Manual Schedule: {{ selected_van.schedule_date or today_str }} {{ selected_van.schedule_time or '' }}</strong>
+                                <strong>Manual Schedule: {{ (selected_van.schedule_date or today_str) | fmt_date }} {{ selected_van.schedule_time or '' }}</strong>
                                 <small>{{ selected_van.schedule_note or 'Scheduled trip from Admin Dashboard' }}</small>
                             </div>
                             <form method="POST" action="{{ url_for('admin_finances_add_tx') }}" class="quick-add-form">
@@ -685,7 +685,7 @@
                                     <span style="font-size: 0.76rem; color: var(--teal-primary);">({{ res.status }})</span>
                                 </strong>
                                 <small>
-                                    Pickup: {{ res.pickup_date or 'N/A' }} · {{ res.days }} days, {{ res.nights }} nights · Pickup at {{ res.pickup }}
+                                    Pickup: {{ (res.pickup_date | fmt_date) or 'N/A' }} · {{ res.days }} days, {{ res.nights }} nights · Pickup at {{ res.pickup }}
                                 </small>
                             </div>
                             {% if item.already_recorded %}
@@ -772,7 +772,7 @@
                             <tbody>
                                 {% for tx in selected_txs %}
                                     <tr>
-                                        <td>{{ tx.tx_date }}</td>
+                                        <td>{{ tx.tx_date | fmt_date }}</td>
                                         <td>
                                             {% if tx.tx_type == 'earning' %}
                                                 <span class="profit-pill earning">Earning</span>

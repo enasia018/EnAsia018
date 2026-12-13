@@ -1129,7 +1129,7 @@
                                 <strong>{{ pu.username }}</strong>
                                 <span class="user-role-tag" style="margin-left: 6px;">{{ pu.role_label }}</span>
                                 {% if not pu.is_active %}<span class="count-pill" style="margin-left: 6px;">Disabled</span>{% endif %}
-                                <br><small style="opacity:.75;">Last sign-in: {{ pu.last_login_at or 'Never' }}</small>
+                                <br><small style="opacity:.75;">Last sign-in: {{ (pu.last_login_at | fmt_date) or 'Never' }}</small>
                             </td>
                             <td>
                                 <form action="{{ url_for('admin_update_portal_user_access', user_id=pu.id) }}" method="POST" class="action-stack" style="flex-wrap: wrap; gap: 8px;">
@@ -1573,7 +1573,7 @@
                             <td>
                                 <span class="id-badge" style="background:#f5ebd6; color:#420c10; border-color:#c9a227;">{{ b.booking_ref }}</span>
                                 {% if b.created_at %}
-                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at }}</span>
+                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at | fmt_date }}</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -1589,9 +1589,9 @@
                                 <span class="meta-line">🚐 {{ b.van_label or 'EnAsia Tourist Van' }}</span>
                             </td>
                             <td>
-                                <strong>🗓️ {{ b.departure_date }} · ⏰ {{ b.departure_time }}</strong>
+                                <strong>🗓️ {{ b.departure_date | fmt_date }} · ⏰ {{ b.departure_time }}</strong>
                                 {% if b.is_round_trip and b.return_date %}
-                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date }})</span>
+                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date | fmt_date }})</span>
                                 {% endif %}
                                 <span class="meta-line" style="margin-top:4px;">
                                     <span class="status-badge status-info">💺 Seat(s): #{{ b.selected_seats }} ({{ b.seat_count }})</span>
@@ -1835,7 +1835,7 @@
                                 <a href="mailto:{{ msg.sender_email }}" class="meta-line" style="color:#420c10; font-weight:700;">✉️ {{ msg.sender_email }}</a>
                             </td>
                             <td style="white-space: pre-wrap; line-height: 1.5;">{{ msg.message }}</td>
-                            <td><span class="meta-line">{{ msg.created_at or 'Just now' }}</span></td>
+                            <td><span class="meta-line">{{ (msg.created_at | fmt_date) or 'Just now' }}</span></td>
                             <td>
                                 <span class="status-badge {{ 'status-approved' if msg.status == 'Read' else 'status-pending' }}">
                                     {{ msg.status }}
@@ -1970,7 +1970,7 @@
                             </td>
                             <td>
                                 <strong>{{ tour.tour_package }}</strong>
-                                <span class="meta-line">🗓️ Date: {{ tour.tour_date }} · 👥 Pax: <strong>{{ tour.pax }}</strong></span>
+                                <span class="meta-line">🗓️ Date: {{ tour.tour_date | fmt_date }} · 👥 Pax: <strong>{{ tour.pax }}</strong></span>
                             </td>
                             <td>
                                 <span class="status-badge {{ 'status-info' if 'Receipt' in tour.status else ('status-approved' if tour.status == 'Approved' else 'status-pending') }}">

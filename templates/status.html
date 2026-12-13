@@ -82,7 +82,7 @@
                     <p><strong>Status:</strong> {{ result.status }}</p>
                     <p><strong>Van:</strong> {{ result.vans }}</p>
                     {% if result.pickup_date %}
-                        <p><strong>Pickup Date:</strong> {{ result.pickup_date }}</p>
+                        <p><strong>Pickup Date:</strong> {{ result.pickup_date | fmt_date }}</p>
                     {% endif %}
                     {% if result.pickup_time %}
                         <p><strong>Pickup Time:</strong> {{ result.pickup_time }}</p>

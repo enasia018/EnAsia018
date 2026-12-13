@@ -666,7 +666,7 @@
                             <td>
                                 <span class="id-badge">{{ b.booking_ref }}</span>
                                 {% if b.created_at %}
-                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at }}</span>
+                                    <span class="meta-line" style="margin-top:3px;">{{ b.created_at | fmt_date }}</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -682,9 +682,9 @@
                                 <span class="meta-line">🚐 {{ b.van_label or 'EnAsia Tourist Van' }}</span>
                             </td>
                             <td>
-                                <strong>🗓️ {{ b.departure_date }} · ⏰ {{ b.departure_time }}</strong>
+                                <strong>🗓️ {{ b.departure_date | fmt_date }} · ⏰ {{ b.departure_time }}</strong>
                                 {% if b.is_round_trip and b.return_date %}
-                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date }})</span>
+                                    <span class="meta-line" style="color:#0369a1; font-weight:700;">🔄 Round Trip (Return: {{ b.return_date | fmt_date }})</span>
                                 {% endif %}
                                 <span class="meta-line" style="margin-top:4px;">
                                     <span class="status-badge status-info">💺 Seat(s): #{{ b.selected_seats }} ({{ b.seat_count }})</span>
@@ -1017,7 +1017,7 @@
                                 <a href="mailto:{{ msg.sender_email }}" class="meta-line" style="color:#420c10; font-weight:700;">✉️ {{ msg.sender_email }}</a>
                             </td>
                             <td style="white-space: pre-wrap; line-height: 1.5;">{{ msg.message }}</td>
-                            <td><span class="meta-line">{{ msg.created_at or 'Just now' }}</span></td>
+                            <td><span class="meta-line">{{ (msg.created_at | fmt_date) or 'Just now' }}</span></td>
                             <td>
                                 <span class="status-badge {{ 'status-approved' if msg.status == 'Read' else 'status-pending' }}">
                                     {{ msg.status }}

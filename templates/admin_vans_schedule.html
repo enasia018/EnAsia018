@@ -468,8 +468,8 @@
                                                 <span class="badge-days">{{ van.schedule_days or 1 }} day{{ '' if (van.schedule_days or 1) == 1 else 's' }}</span>
                                             </div>
                                             <div class="van-booking-dates">
-                                                Start / Pick-up: {{ van.schedule_date }}
-                                                → Ends: {{ van.schedule_end_date or van.schedule_date }}
+                                                Start / Pick-up: {{ van.schedule_date | fmt_date }}
+                                                → Ends: {{ (van.schedule_end_date or van.schedule_date) | fmt_date }}
                                                 {% if van.schedule_time %} · ⏰ {{ van.schedule_time }}{% endif %}
                                             </div>
                                             {% if van.schedule_note %}
@@ -491,7 +491,7 @@
                                                     </div>
                                                 </div>
                                                 <div class="van-booking-dates">
-                                                    Start / Pick-up: {{ booking.pickup_date or 'Date not set' }}
+                                                    Start / Pick-up: {{ (booking.pickup_date | fmt_date) or 'Date not set' }}
                                                     <span class="computed-end-label"></span>
                                                     · ⏰ {{ booking.pickup_time or 'Time not set' }}
                                                 </div>

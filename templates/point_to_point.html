@@ -1345,7 +1345,7 @@
                         <h4>Route &amp; Selected Seats</h4>
                         <div class="summary-line"><span>Route:</span> <strong>{{ looked_up_booking.origin }} → {{ looked_up_booking.destination }}</strong></div>
                         <div class="summary-line"><span>Drop-off:</span> <strong>{{ looked_up_booking.dropoff_point or looked_up_booking.destination }}</strong></div>
-                        <div class="summary-line"><span>Departure:</span> <strong>{{ looked_up_booking.departure_date }} · {{ looked_up_booking.departure_time }}</strong></div>
+                        <div class="summary-line"><span>Departure:</span> <strong>{{ looked_up_booking.departure_date | fmt_date }} · {{ looked_up_booking.departure_time }}</strong></div>
                         <div class="summary-line"><span>Reserved Seats:</span> <strong style="color: var(--blue);">Seat(s) #{{ looked_up_booking.selected_seats }} ({{ looked_up_booking.seat_count }} seat{{ '' if looked_up_booking.seat_count == 1 else 's' }})</strong></div>
                     </div>
                     <div class="summary-box teal">

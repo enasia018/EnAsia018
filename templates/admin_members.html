@@ -545,7 +545,7 @@
                 </div>
                 <div class="detail-field">
                     <span class="detail-label">Franchise start date</span>
-                    <span class="detail-value">{{ selected_member.franchise_start_date or '—' }}</span>
+                    <span class="detail-value">{{ (selected_member.franchise_start_date | fmt_date) or '—' }}</span>
                 </div>
 
                 <div class="detail-field">

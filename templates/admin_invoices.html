@@ -265,7 +265,7 @@
                         {% for inv in invoices %}
                         <tr>
                             <td><strong>{{ inv.invoice_number }}</strong></td>
-                            <td>{{ inv.invoice_date }}<br><small style="color:#7a6966;">Due: {{ inv.due_date }}</small></td>
+                            <td>{{ inv.invoice_date | fmt_date }}<br><small style="color:#7a6966;">Due: {{ inv.due_date | fmt_date }}</small></td>
                             <td><strong>{{ inv.client_name }}</strong>{% if inv.client_phone %}<br><small style="color:#7a6966;">{{ inv.client_phone }}</small>{% endif %}</td>
                             <td>{{ inv.service_title }}{% if inv.trip_route %}<br><small style="color:#7a6966;">{{ inv.trip_route }}{% if inv.trip_dates %} · {{ inv.trip_dates }}{% endif %}</small>{% endif %}</td>
                             <td><strong>₱{{ '{:,.2f}'.format(inv.total_amount) }}</strong>{% if inv.vat_enabled %}<br><small style="color:#7a6966;">incl. 12% VAT</small>{% endif %}</td>

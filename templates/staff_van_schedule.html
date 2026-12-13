@@ -6,7 +6,7 @@
     {% if user.is_admin %}
     <a href="{{ url_for('admin_vans_schedule') }}" class="btn-primary">✏️ Edit / Manage Van Schedule</a>
     {% else %}
-    <span class="muted">Today: {{ today.strftime('%B %d, %Y') }} • Schedule trips for Admin approval</span>
+    <span class="muted">Today: {{ today | fmt_date }} • Schedule trips for Admin approval</span>
     {% endif %}
 </div>
 
@@ -68,7 +68,7 @@
             <tbody>
                 {% for start, end, r in pending_trips %}
                 <tr>
-                    <td>{{ start.strftime('%b %d, %Y') }}{% if end > start %} – {{ end.strftime('%b %d, %Y') }}{% endif %}</td>
+                    <td>{{ start | fmt_date }}{% if end > start %} – {{ end | fmt_date }}{% endif %}</td>
                     <td>{{ r.pickup_time or '—' }}</td>
                     <td><strong>{{ r.vans }}</strong></td>
                     <td>{{ r.pickup or '—' }} → {{ r.destination or r.dropoff or '—' }}</td>
@@ -135,7 +135,7 @@
                 {% for start, end, r in upcoming %}
                 <tr>
                     <td>
-                        {{ start.strftime('%b %d, %Y') }}{% if end > start %} – {{ end.strftime('%b %d, %Y') }}{% endif %}
+                        {{ start | fmt_date }}{% if end > start %} – {{ end | fmt_date }}{% endif %}
                         {% if start <= today <= end %}<br><span class="badge badge-amber">Ongoing</span>{% endif %}
                     </td>
                     <td>{{ r.pickup_time or '—' }}</td>
