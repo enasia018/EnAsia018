@@ -61,6 +61,26 @@ db = SQLAlchemy(app)
 BUSINESS_TIMEZONE = ZoneInfo("Asia/Manila")
 
 
+@app.template_filter("fmt_date")
+def format_date_mdy(value):
+    """Display all dates across EnAsia in one consistent Month/Day/Year (MM/DD/YYYY) format."""
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%m/%d/%Y %I:%M %p")
+    if isinstance(value, date):
+        return value.strftime("%m/%d/%Y")
+    s = str(value).strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(.*)$", s)
+    if m:
+        y, mo, d, rest = m.groups()
+        rest = rest.strip()
+        return f"{mo}/{d}/{y}" + (f" {rest}" if rest else "")
+    return s
+
+
 @app.after_request
 def add_admin_no_cache_headers(response):
     """Prevent browsers from serving stale cached admin dashboards or API responses."""
@@ -4947,11 +4967,7 @@ def _next_sales_invoice_number():
 
 
 def _format_invoice_date_display(iso_str):
-    try:
-        dt = datetime.strptime((iso_str or "").strip(), "%Y-%m-%d")
-        return dt.strftime("%d %b, %Y").lstrip("0")
-    except Exception:
-        return (iso_str or "").strip()
+    return format_date_mdy(iso_str)
 
 
 @app.route("/admin/invoices")
@@ -5129,4 +5145,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-13-p2p-doe-fuel-v2
+# Live build: 2026-12-13-mdy-date-format-v1
