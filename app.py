@@ -89,6 +89,22 @@ def add_admin_no_cache_headers(response):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and (response.content_type or "").startswith("text/html")
+    ):
+        try:
+            body = response.get_data(as_text=True)
+            if 'type="date"' in body and "mdy_date.js" not in body and "</body>" in body:
+                body = body.replace(
+                    "</body>",
+                    '<script defer src="/static/office_db/mdy_date.js?v=1"></script>\n</body>',
+                    1,
+                )
+                response.set_data(body)
+        except Exception:
+            pass
     return response
 
 
@@ -5145,4 +5161,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
-# Live build: 2026-12-13-mdy-date-format-v2
+# Live build: 2026-12-13-mdy-picker-v1
