@@ -2220,6 +2220,32 @@ def admin_login():
                 db.session.commit()
                 return redirect(url_for("staff_portal"))
         else:
+            # Also allow EnAsia Members (EA0001 / Member ID) to sign in via the top Login button
+            member_found = Member.query.filter(
+                (db.func.upper(Member.member_code) == username_in.upper())
+                | (
+                    (Member.member_id_no.isnot(None))
+                    & (Member.member_id_no != "")
+                    & (db.func.upper(Member.member_id_no) == username_in.upper())
+                )
+            ).first()
+            if member_found and member_found.check_password(password_in):
+                OfficeMember = office_models.get("OfficeMember")
+                if OfficeMember is not None:
+                    om = OfficeMember.query.filter(
+                        db.func.lower(OfficeMember.member_code) == (member_found.member_code or "").lower()
+                    ).first()
+                    if om:
+                        _sync_office_member_to_portal(om)
+                        db.session.commit()
+                session.pop("logged_in", None)
+                session.pop("admin_user_id", None)
+                session.pop("admin_username", None)
+                session.pop("admin_role", None)
+                session.pop("portal_user_id", None)
+                session.pop("portal_only", None)
+                session["member_logged_in_id"] = member_found.id
+                return redirect(url_for("members"))
             error = "Invalid username or password!"
     return render_template("admin_login.html", error=error)
 
@@ -2891,12 +2917,26 @@ def staff_tours():
     return render_template("staff_tours.html", user=user, tours=tours)
 
 
+@app.route("/members/van-trip-calculator")
+def member_van_trip_calculator():
+    member_id = session.get("member_logged_in_id")
+    member = db.session.get(Member, member_id) if member_id else None
+    if member is None:
+        return redirect(url_for("members"))
+    return render_template(
+        "staff_van_trip_calculator.html",
+        user=None,
+        member=member,
+        member_mode=True,
+    )
+
+
 @app.route("/staff/van-trip-calculator")
 def staff_van_trip_calculator():
     user, blocked = _portal_guard("can_trip_calculator")
     if blocked:
         return blocked
-    return render_template("staff_van_trip_calculator.html", user=user)
+    return render_template("staff_van_trip_calculator.html", user=user, member=None, member_mode=False)
 
 
 _FUEL_PRICE_CACHE = {"ts": 0.0, "data": None}
@@ -3119,7 +3159,11 @@ def get_effective_p2p_fare(route, fuel_prices=None):
 
 @app.route("/api/fuel-prices")
 def api_fuel_prices():
-    if current_portal_user() is None and not session.get("logged_in"):
+    if (
+        current_portal_user() is None
+        and not session.get("logged_in")
+        and not session.get("member_logged_in_id")
+    ):
         return jsonify({"ok": False, "error": "unauthorized"}), 401
     force_refresh = request.args.get("refresh") == "1"
     now = time.time()
