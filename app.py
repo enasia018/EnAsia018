@@ -536,6 +536,8 @@ class SalesInvoice(db.Model):
     payment_acct_number = db.Column(db.String(80), nullable=True)
     payment_acct_name = db.Column(db.String(120), nullable=True)
     payment_bank_branch = db.Column(db.String(150), nullable=True)
+    downpayment_method = db.Column(db.String(80), nullable=True)
+    balance_method = db.Column(db.String(80), nullable=True)
     service_title = db.Column(db.String(150), nullable=False, default="VAN SERVICE")
     trip_dates = db.Column(db.String(150), nullable=True)
     trip_route = db.Column(db.String(200), nullable=True)
@@ -549,6 +551,8 @@ class SalesInvoice(db.Model):
     vat_amount = db.Column(db.Float, nullable=False, default=0.0)
     others_amount = db.Column(db.Float, nullable=False, default=0.0)
     total_amount = db.Column(db.Float, nullable=False, default=0.0)
+    downpayment_amount = db.Column(db.Float, nullable=False, default=0.0)
+    balance_amount = db.Column(db.Float, nullable=False, default=0.0)
     terms = db.Column(db.Text, nullable=True)
     signatory_name = db.Column(db.String(120), nullable=True)
     signatory_title = db.Column(db.String(80), nullable=True)
@@ -657,6 +661,22 @@ with app.app_context():
                     _conn.execute(text(f"ALTER TABLE p2p_route ADD COLUMN IF NOT EXISTS {_col_name} {_col_def}"))
                 else:
                     _conn.execute(text(f"ALTER TABLE p2p_route ADD COLUMN {_col_name} {_col_def}"))
+
+    # Sales Invoice: safely add downpayment_amount, balance_amount, and payment method columns for existing DBs.
+    _inv_cols = {c["name"] for c in inspect(db.engine).get_columns("sales_invoice")}
+    _inv_num_type = "DOUBLE PRECISION NOT NULL DEFAULT 0.0" if _is_pg else "REAL NOT NULL DEFAULT 0.0"
+    for _col_name, _col_def in (
+        ("downpayment_amount", _inv_num_type),
+        ("balance_amount", _inv_num_type),
+        ("downpayment_method", "VARCHAR(80)"),
+        ("balance_method", "VARCHAR(80)"),
+    ):
+        if _col_name not in _inv_cols:
+            with db.engine.begin() as _conn:
+                if _is_pg:
+                    _conn.execute(text(f"ALTER TABLE sales_invoice ADD COLUMN IF NOT EXISTS {_col_name} {_col_def}"))
+                else:
+                    _conn.execute(text(f"ALTER TABLE sales_invoice ADD COLUMN {_col_name} {_col_def}"))
 
     # db.create_all() does not add columns to an existing table, so add the
     # document fields safely for existing SQLite and PostgreSQL databases.
@@ -1460,26 +1480,61 @@ def rental():
                     )
 
     selected_van_name = (request.args.get("van") or "").strip()
+    available_by_name = {van.name: van for van in available_vans}
+    is_admin_logged_in = bool(
+        session.get("logged_in") and session.get("admin_role", "Admin") != "View only"
+    )
 
     if request.method == "POST":
-        name = request.form.get("name")
-        address = request.form.get("address")
-        contact = request.form.get("contact")
-        vans = request.form.get("vans")
-        selected_van_name = vans or selected_van_name
-        destination = request.form.get("destination", "").strip()
-        if destination == "__other__":
-            destination = request.form.get("other_destination", "").strip()
-        pickup = request.form.get("pickup")
-        pickup_date = request.form.get("pickup_date")
-        pickup_time = request.form.get("pickup_time")
-        dropoff = request.form.get("dropoff")
+        name = (request.form.get("name") or "").strip()
+        address = (request.form.get("address") or "").strip()
+        contact = (request.form.get("contact") or "").strip()
+        raw_vans = [v.strip() for v in request.form.getlist("vans") if (v or "").strip()]
+        try:
+            requested_van_count = int(request.form.get("van_count") or len(raw_vans) or 1)
+        except (TypeError, ValueError):
+            requested_van_count = len(raw_vans) or 1
+        selected_van_name = raw_vans[0] if raw_vans else selected_van_name
+
+        destination_raw = request.form.get("destination", "").strip()
+        other_destination = request.form.get("other_destination", "").strip()
+        destination = other_destination if destination_raw == "__other__" else destination_raw
+        pickup = (request.form.get("pickup") or "").strip()
+        pickup_date = (request.form.get("pickup_date") or "").strip()
+        pickup_time = (request.form.get("pickup_time") or "").strip()
+        dropoff = (request.form.get("dropoff") or "").strip()
         days = request.form.get("days")
 
-        selected_van = next(
-            (van for van in available_vans if van.name == vans),
-            None,
-        )
+        create_invoice = bool(is_admin_logged_in and request.form.get("create_invoice") == "on")
+        invoice_package = (request.form.get("invoice_package") or "standard").strip()
+        if invoice_package not in INVOICE_PACKAGE_PRESETS:
+            invoice_package = "standard"
+        invoice_unit_price_raw = (request.form.get("invoice_unit_price") or "").strip()
+        invoice_downpayment_raw = (request.form.get("invoice_downpayment") or "0").strip()
+        invoice_downpayment_method = (request.form.get("invoice_downpayment_method") or "GCash").strip()[:80]
+        invoice_balance_method = (request.form.get("invoice_balance_method") or "Cash (After Rent)").strip()[:80]
+        invoice_vat = request.form.get("invoice_vat") == "on"
+
+        form_data = {
+            "name": name,
+            "address": address,
+            "contact": contact,
+            "destination": destination_raw,
+            "other_destination": other_destination,
+            "pickup": pickup,
+            "pickup_date": pickup_date,
+            "pickup_time": pickup_time,
+            "dropoff": dropoff,
+            "days": str(days or "1"),
+            "create_invoice": create_invoice,
+            "invoice_package": invoice_package,
+            "invoice_unit_price": invoice_unit_price_raw,
+            "invoice_downpayment": invoice_downpayment_raw,
+            "invoice_downpayment_method": invoice_downpayment_method,
+            "invoice_balance_method": invoice_balance_method,
+            "invoice_vat": invoice_vat,
+        }
+
         try:
             requested_start = datetime.strptime(pickup_date, "%Y-%m-%d").date()
             rental_days = int(days)
@@ -1491,18 +1546,53 @@ def rental():
             rental_days = 0
             rental_nights = 0
 
+        invoice_unit_price = 0.0
+        invoice_downpayment = 0.0
+        if create_invoice:
+            try:
+                invoice_unit_price = float(invoice_unit_price_raw)
+            except (TypeError, ValueError):
+                invoice_unit_price = 0.0
+            try:
+                invoice_downpayment = max(float(invoice_downpayment_raw or 0), 0.0)
+            except (TypeError, ValueError):
+                invoice_downpayment = 0.0
+
         reservation_error = None
-        if selected_van is None:
-            reservation_error = "That van is not currently available for booking."
-        elif requested_start is None:
-            reservation_error = (
-                "Enter a valid pickup date and book for at least 1 day."
-            )
-        elif find_reservation_conflict(vans, requested_start, rental_days):
-            reservation_error = (
-                "This van is already reserved for one or more of your selected dates. "
-                "Please choose another van or date range."
-            )
+        if not raw_vans or requested_van_count < 1:
+            reservation_error = "Please select at least one available van."
+        elif len(raw_vans) != requested_van_count:
+            reservation_error = f"Please select all {requested_van_count} vans for your booking."
+        elif len(set(raw_vans)) != len(raw_vans):
+            reservation_error = "You selected the same van more than once. Please choose a different van for each slot."
+        elif create_invoice and invoice_unit_price <= 0:
+            reservation_error = "Please enter a valid Rent Price per Van greater than 0 to create a Sales Invoice."
+        else:
+            unavailable_vans = [v for v in raw_vans if v not in available_by_name]
+            if unavailable_vans:
+                reservation_error = (
+                    f"Not currently available for booking: {', '.join(unavailable_vans)}."
+                )
+            elif requested_start is None:
+                reservation_error = (
+                    "Enter a valid pickup date and book for at least 1 day."
+                )
+            else:
+                conflicting_vans = [
+                    v
+                    for v in raw_vans
+                    if find_reservation_conflict(v, requested_start, rental_days)
+                ]
+                if conflicting_vans:
+                    label = (
+                        f"{conflicting_vans[0]} is already reserved"
+                        if len(conflicting_vans) == 1
+                        else f"{', '.join(conflicting_vans)} are already reserved"
+                    )
+                    reservation_error = (
+                        f"{label} for one or more of your selected dates. "
+                        "Please choose another van or date range."
+                    )
 
         if reservation_error:
             return render_template(
@@ -1513,6 +1603,10 @@ def rental():
                 schedules_by_van=schedules_by_van,
                 reservation_error=reservation_error,
                 selected_van_name=selected_van_name,
+                selected_van_names=raw_vans,
+                selected_van_count=max(requested_van_count, 1),
+                form_data=form_data,
+                is_admin_logged_in=is_admin_logged_in,
             )
 
         file = request.files.get("receipt")
@@ -1530,33 +1624,102 @@ def rental():
             except Exception:
                 pass
 
-        new_reservation = Reservation(
-            name=name,
-            address=address,
-            contact=contact,
-            vans=vans,
-            pickup=pickup,
-            destination=destination or None,
-            pickup_date=pickup_date,
-            pickup_time=pickup_time,
-            dropoff=dropoff,
-            days=rental_days,
-            nights=rental_nights,
-            receipt=filename,
-            receipt_data=receipt_data,
-            receipt_mimetype=receipt_mimetype,
-            status="Pending",
-        )
-        db.session.add(new_reservation)
+        for van_name in raw_vans:
+            new_reservation = Reservation(
+                name=name,
+                address=address,
+                contact=contact,
+                vans=van_name,
+                pickup=pickup,
+                destination=destination or None,
+                pickup_date=pickup_date,
+                pickup_time=pickup_time,
+                dropoff=dropoff,
+                days=rental_days,
+                nights=rental_nights,
+                receipt=filename,
+                receipt_data=receipt_data,
+                receipt_mimetype=receipt_mimetype,
+                status="Pending",
+            )
+            db.session.add(new_reservation)
+
+        created_invoice = None
+        if create_invoice:
+            today_str = datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d")
+            qty = len(raw_vans)
+            subtotal = round(invoice_unit_price * qty, 2)
+            vat_amount = round(subtotal * 0.12, 2) if invoice_vat else 0.0
+            total_amount = round(subtotal + vat_amount, 2)
+            balance_amount = round(max(total_amount - invoice_downpayment, 0.0), 2)
+            route_parts = [p for p in [pickup, destination or dropoff] if p]
+
+            pkg = INVOICE_PACKAGE_PRESETS.get(invoice_package, INVOICE_PACKAGE_PRESETS["standard"])
+            pkg_prefix = f"VAN SERVICE — {pkg['label']}" if pkg["label"] else "VAN SERVICE"
+            service_title_val = f"{pkg_prefix} ({', '.join(raw_vans)})"[:150]
+
+            uses_bank = (
+                "bank" in invoice_downpayment_method.lower()
+                or "bank" in invoice_balance_method.lower()
+            )
+
+            created_invoice = SalesInvoice(
+                invoice_number=_next_sales_invoice_number(),
+                invoice_date=today_str,
+                due_date=pickup_date or today_str,
+                client_name=name[:200],
+                client_phone=contact[:80] or None,
+                client_address=address[:300] or None,
+                payment_acct_number="007350487298" if uses_bank else None,
+                payment_acct_name="Gabriel L. Asiatico" if uses_bank else None,
+                payment_bank_branch="Eastwest Novaliches-Gulod" if uses_bank else None,
+                downpayment_method=invoice_downpayment_method if invoice_downpayment > 0 else None,
+                balance_method=invoice_balance_method if balance_amount > 0 else "Paid in Full",
+                service_title=service_title_val,
+                trip_dates=_format_trip_dates_label(pickup_date, rental_days),
+                trip_route=" to ".join(route_parts)[:200] or None,
+                trip_duration=_format_trip_duration_label(rental_days),
+                inclusions=pkg["inclusions"],
+                exclusions=pkg["exclusions"] or None,
+                unit_price=invoice_unit_price,
+                quantity=qty,
+                subtotal=subtotal,
+                vat_enabled=invoice_vat,
+                vat_amount=vat_amount,
+                others_amount=0.0,
+                total_amount=total_amount,
+                downpayment_amount=invoice_downpayment,
+                balance_amount=balance_amount,
+                terms=DEFAULT_INVOICE_TERMS,
+                signatory_name="MAE ASIATICO",
+                signatory_title="MANAGER",
+                status="Paid" if (total_amount > 0 and invoice_downpayment >= total_amount) else "Unpaid",
+                created_by=session.get("admin_username", "admin"),
+                created_at=datetime.now(BUSINESS_TIMEZONE).strftime("%Y-%m-%d %I:%M %p"),
+            )
+            db.session.add(created_invoice)
+
         db.session.commit()
+
+        if created_invoice is not None:
+            flash(
+                f"Reservation for {len(raw_vans)} {'van' if len(raw_vans) == 1 else 'vans'} saved and Sales Invoice {created_invoice.invoice_number} created!",
+                "success",
+            )
+            return redirect(url_for("admin_view_invoice", invoice_id=created_invoice.id))
 
         return render_template(
             "rental.html",
             success=True,
+            booked_vans=raw_vans,
             vans_list=available_vans,
             rates=all_rates,
             schedules_by_van=schedules_by_van,
             selected_van_name=selected_van_name,
+            selected_van_names=[selected_van_name] if selected_van_name else [],
+            selected_van_count=1,
+            form_data={},
+            is_admin_logged_in=is_admin_logged_in,
         )
 
     return render_template(
@@ -1566,6 +1729,10 @@ def rental():
         rates=all_rates,
         schedules_by_van=schedules_by_van,
         selected_van_name=selected_van_name,
+        selected_van_names=[selected_van_name] if selected_van_name else [],
+        selected_van_count=1,
+        form_data={},
+        is_admin_logged_in=is_admin_logged_in,
     )
 
 
@@ -4967,6 +5134,26 @@ def admin_finances_delete_tx(tx_id):
 # ---------------------------------------------------------------------------
 DEFAULT_INVOICE_INCLUSIONS = "Vehicle\nFuel & Toll Fees\nPassenger Insurance\nProfessional Driver"
 DEFAULT_INVOICE_EXCLUSIONS = "Driver's Meal & Accommodation\nParking Fees"
+INVOICE_PACKAGE_PRESETS = {
+    "all_in": {
+        "label": "ALL-IN",
+        "inclusions": (
+            "Vehicle\nFuel & Toll Fees\nPassenger Insurance\n"
+            "Professional Driver\nDriver's Meal & Accommodation\nParking Fees"
+        ),
+        "exclusions": "",
+    },
+    "all_out": {
+        "label": "ALL-OUT",
+        "inclusions": "Vehicle\nPassenger Insurance\nProfessional Driver",
+        "exclusions": "Fuel & Toll Fees\nDriver's Meal & Accommodation\nParking Fees",
+    },
+    "standard": {
+        "label": "",
+        "inclusions": DEFAULT_INVOICE_INCLUSIONS,
+        "exclusions": DEFAULT_INVOICE_EXCLUSIONS,
+    },
+}
 DEFAULT_INVOICE_TERMS = (
     "Please send down payment within 2 days of receiving this invoice. "
     "Balance is payable upon pickup."
@@ -4986,6 +5173,33 @@ def _format_invoice_date_display(iso_str):
     return format_date_mdy(iso_str)
 
 
+def _format_trip_dates_label(pickup_date_str, rental_days):
+    try:
+        start_dt = datetime.strptime(pickup_date_str, "%Y-%m-%d").date()
+        d = max(int(rental_days or 1), 1)
+    except (TypeError, ValueError):
+        return pickup_date_str or ""
+    if d == 1:
+        return start_dt.strftime("%B %d, %Y")
+    end_dt = start_dt + timedelta(days=d - 1)
+    if start_dt.year == end_dt.year and start_dt.month == end_dt.month:
+        return f"{start_dt.strftime('%B %d')} to {end_dt.day}, {end_dt.year}"
+    if start_dt.year == end_dt.year:
+        return f"{start_dt.strftime('%B %d')} to {end_dt.strftime('%B %d')}, {end_dt.year}"
+    return f"{start_dt.strftime('%B %d, %Y')} to {end_dt.strftime('%B %d, %Y')}"
+
+
+def _format_trip_duration_label(rental_days):
+    try:
+        d = max(int(rental_days or 1), 1)
+    except (TypeError, ValueError):
+        d = 1
+    if d == 1:
+        return "1 day (Day Tour)"
+    nights = d - 1
+    return f"{d} days & {nights} {'night' if nights == 1 else 'nights'}"
+
+
 @app.route("/admin/invoices")
 def admin_invoices():
     if not session.get("logged_in"):
@@ -4993,11 +5207,40 @@ def admin_invoices():
     today = datetime.now(BUSINESS_TIMEZONE).date()
     edit_id = request.args.get("edit", type=int)
     editing = db.session.get(SalesInvoice, edit_id) if edit_id else None
+    prefill = None
+    if editing is None:
+        from_res_id = request.args.get("from_reservation", type=int)
+        if from_res_id:
+            res = db.session.get(Reservation, from_res_id)
+            if res is not None:
+                # Group sibling reservations from the same multi-van booking if present
+                siblings = Reservation.query.filter_by(
+                    name=res.name,
+                    contact=res.contact,
+                    pickup_date=res.pickup_date,
+                    pickup_time=res.pickup_time,
+                    destination=res.destination,
+                ).order_by(Reservation.id.asc()).all()
+                van_names = [s.vans for s in siblings if s.vans] or ([res.vans] if res.vans else [])
+                qty = max(len(van_names), 1)
+                route_parts = [p for p in [res.pickup, res.destination or res.dropoff] if p]
+                prefill = {
+                    "client_name": res.name or "",
+                    "client_phone": res.contact or "",
+                    "client_address": res.address or "",
+                    "service_title": f"VAN SERVICE ({', '.join(van_names)})"[:150] if van_names else "VAN SERVICE",
+                    "trip_dates": _format_trip_dates_label(res.pickup_date, res.days),
+                    "trip_route": " to ".join(route_parts)[:200],
+                    "trip_duration": _format_trip_duration_label(res.days),
+                    "quantity": qty,
+                    "due_date": res.pickup_date or (today + timedelta(days=2)).strftime("%Y-%m-%d"),
+                }
     invoices = SalesInvoice.query.order_by(SalesInvoice.id.desc()).all()
     return render_template(
         "admin_invoices.html",
         invoices=invoices,
         editing=editing,
+        prefill=prefill,
         next_invoice_number=_next_sales_invoice_number(),
         default_invoice_date=today.strftime("%Y-%m-%d"),
         default_due_date=(today + timedelta(days=2)).strftime("%Y-%m-%d"),
@@ -5034,11 +5277,16 @@ def admin_save_invoice():
         others_amount = max(float(request.form.get("others_amount") or 0), 0.0)
     except (TypeError, ValueError):
         others_amount = 0.0
+    try:
+        downpayment_amount = max(float(request.form.get("downpayment_amount") or 0), 0.0)
+    except (TypeError, ValueError):
+        downpayment_amount = 0.0
 
     vat_enabled = request.form.get("vat_enabled") == "on"
     subtotal = round(unit_price * quantity, 2)
     vat_amount = round(subtotal * 0.12, 2) if vat_enabled else 0.0
     total_amount = round(subtotal + vat_amount + others_amount, 2)
+    balance_amount = round(max(total_amount - downpayment_amount, 0.0), 2)
 
     existing_same_no = SalesInvoice.query.filter(
         db.func.lower(SalesInvoice.invoice_number) == invoice_number.lower()
@@ -5062,6 +5310,8 @@ def admin_save_invoice():
     inv.payment_acct_number = (request.form.get("payment_acct_number") or "").strip()[:80] or None
     inv.payment_acct_name = (request.form.get("payment_acct_name") or "").strip()[:120] or None
     inv.payment_bank_branch = (request.form.get("payment_bank_branch") or "").strip()[:150] or None
+    inv.downpayment_method = (request.form.get("downpayment_method") or "").strip()[:80] or None
+    inv.balance_method = (request.form.get("balance_method") or "").strip()[:80] or None
     inv.service_title = (request.form.get("service_title") or "VAN SERVICE").strip()[:150]
     inv.trip_dates = (request.form.get("trip_dates") or "").strip()[:150] or None
     inv.trip_route = (request.form.get("trip_route") or "").strip()[:200] or None
@@ -5075,6 +5325,8 @@ def admin_save_invoice():
     inv.vat_amount = vat_amount
     inv.others_amount = others_amount
     inv.total_amount = total_amount
+    inv.downpayment_amount = downpayment_amount
+    inv.balance_amount = balance_amount
     inv.terms = (request.form.get("terms") or "").strip() or None
     inv.signatory_name = (request.form.get("signatory_name") or "MAE ASIATICO").strip()[:120]
     inv.signatory_title = (request.form.get("signatory_title") or "MANAGER").strip()[:80]
@@ -5099,9 +5351,24 @@ def admin_view_invoice(invoice_id):
         return redirect(url_for("admin_invoices"))
     inclusions_list = [ln.strip() for ln in (inv.inclusions or "").splitlines() if ln.strip()]
     exclusions_list = [ln.strip() for ln in (inv.exclusions or "").splitlines() if ln.strip()]
+
+    # Split "VAN SERVICE (Van 1, Van 2, ...)" into clean title + vertical van list
+    service_heading = (inv.service_title or "VAN SERVICE").strip()
+    service_vans = []
+    m_vans = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", service_heading)
+    if m_vans:
+        head_part = m_vans.group(1).strip()
+        inner_part = m_vans.group(2).strip()
+        parts = [p.strip() for p in inner_part.split(",") if p.strip()]
+        if parts:
+            service_heading = head_part or "VAN SERVICE"
+            service_vans = parts
+
     return render_template(
         "admin_invoice_print.html",
         inv=inv,
+        service_heading=service_heading,
+        service_vans=service_vans,
         invoice_date_display=_format_invoice_date_display(inv.invoice_date),
         due_date_display=_format_invoice_date_display(inv.due_date),
         inclusions_list=inclusions_list,
