@@ -1444,6 +1444,17 @@ def upload_tour_receipt():
 
 @app.route("/rental", methods=["GET", "POST"])
 def rental():
+    return _handle_rental_booking(office_walkin=False)
+
+
+@app.route("/admin/walkin-rental", methods=["GET", "POST"])
+def admin_walkin_rental():
+    if not session.get("logged_in"):
+        return redirect(url_for("admin_login"))
+    return _handle_rental_booking(office_walkin=True)
+
+
+def _handle_rental_booking(office_walkin=False):
     available_vans = Van.query.filter_by(status="Available").all()
     all_rates = DestinationRate.query.all()
     approved_reservations = Reservation.query.filter_by(status="Approved").all()
@@ -1481,8 +1492,10 @@ def rental():
 
     selected_van_name = (request.args.get("van") or "").strip()
     available_by_name = {van.name: van for van in available_vans}
-    is_admin_logged_in = bool(
-        session.get("logged_in") and session.get("admin_role", "Admin") != "View only"
+    is_office_walkin = bool(
+        office_walkin
+        and session.get("logged_in")
+        and session.get("admin_role", "Admin") != "View only"
     )
 
     if request.method == "POST":
@@ -1505,7 +1518,7 @@ def rental():
         dropoff = (request.form.get("dropoff") or "").strip()
         days = request.form.get("days")
 
-        create_invoice = bool(is_admin_logged_in and request.form.get("create_invoice") == "on")
+        create_invoice = bool(is_office_walkin and request.form.get("create_invoice") == "on")
         invoice_package = (request.form.get("invoice_package") or "standard").strip()
         if invoice_package not in INVOICE_PACKAGE_PRESETS:
             invoice_package = "standard"
@@ -1606,7 +1619,7 @@ def rental():
                 selected_van_names=raw_vans,
                 selected_van_count=max(requested_van_count, 1),
                 form_data=form_data,
-                is_admin_logged_in=is_admin_logged_in,
+                is_office_walkin=is_office_walkin,
             )
 
         file = request.files.get("receipt")
@@ -1719,7 +1732,7 @@ def rental():
             selected_van_names=[selected_van_name] if selected_van_name else [],
             selected_van_count=1,
             form_data={},
-            is_admin_logged_in=is_admin_logged_in,
+            is_office_walkin=is_office_walkin,
         )
 
     return render_template(
@@ -1732,7 +1745,7 @@ def rental():
         selected_van_names=[selected_van_name] if selected_van_name else [],
         selected_van_count=1,
         form_data={},
-        is_admin_logged_in=is_admin_logged_in,
+        is_office_walkin=is_office_walkin,
     )
 
 
