@@ -405,12 +405,21 @@
                 <h1 class="profile-name">{{ member.full_name }}</h1>
                 <div class="profile-code">{{ member.member_code }}</div>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                 {% if not member.must_change_password %}
                 <button type="button" class="btn-logout" style="cursor: pointer;" onclick="var b=document.getElementById('optionalPwBox'); b.style.display=(b.style.display==='none'?'block':'none');">🔑 Change Password</button>
                 {% endif %}
                 <a href="{{ url_for('member_logout') }}" class="btn-logout">Log Out</a>
             </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px;">
+            <a href="{{ url_for('members') }}" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 15px; background: linear-gradient(135deg, #420c10, #68181f); color: #fff; border: 2px solid #c9a227; box-shadow: 0 4px 12px rgba(66,12,16,0.18);">
+                👤 Member Details
+            </a>
+            <a href="{{ url_for('member_van_trip_calculator') }}" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 15px; background: #fffdfb; color: #420c10; border: 2px solid #c9a227; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+                🧮 Van Trip Calculator
+            </a>
         </div>
 
         {% if pw_success %}

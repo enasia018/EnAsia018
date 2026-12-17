@@ -108,14 +108,14 @@
 <body class="login-page">
     <div class="login-box">
         <p class="eyebrow">EnAsia Transport</p>
-        <h2>Staff &amp; Admin Login</h2>
-        <p style="text-align:center; font-size:13px; color:#6b4b4c; margin:-12px 0 18px; line-height:1.45;">This section is for EnAsia drivers, coordinators, and administrators.</p>
+        <h2>Account Sign In</h2>
+        <p style="text-align:center; font-size:13px; color:#6b4b4c; margin:-12px 0 18px; line-height:1.45;">For EnAsia Members (e.g. EA0001), Drivers, Coordinators, and Administrators.</p>
         {% if error %}
         <p class="error">{{ error }}</p>
         {% endif %}
         <form method="POST">
-            <label>Username</label>
-            <input type="text" name="username" required>
+            <label>Username or Member Code</label>
+            <input type="text" name="username" placeholder="Username or Member Code (e.g. EA0001)" required autofocus>
             <label>Password</label>
             <input type="password" name="password" required>
             <button type="submit">Sign In</button>
