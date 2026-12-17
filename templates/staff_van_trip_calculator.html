@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Van Trip Calculator - EnAsia Driver &amp; Coordinator Portal</title>
+<title>EnAsia Van Trip Calculator - EnAsia Portal</title>
 {% raw %}<style>
 *{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
 body{background:#f1f5f9;margin:0;padding:16px;color:#0f172a}
@@ -33,7 +33,7 @@ button.sec{background:#0284c7;margin-top:8px;font-size:14px;padding:10px}
   <span style="display:flex;gap:8px;flex-wrap:wrap">
     <a href="{{ url_for('members') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">&larr; Portal Home</a>
     <a href="{{ url_for('members', view='details') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">&#128100; Member Details</a>
-    <a href="{{ url_for('member_van_trip_calculator') }}" style="background:#c9a227;color:#2b0709;text-decoration:none;border:1px solid #e6c65a;border-radius:7px;padding:6px 10px;font-size:13px;font-weight:700">&#129518; Van Trip Calculator</a>
+    <a href="{{ url_for('member_van_trip_calculator') }}" style="background:#c9a227;color:#2b0709;text-decoration:none;border:1px solid #e6c65a;border-radius:7px;padding:6px 10px;font-size:13px;font-weight:700">&#129518; EnAsia Van Trip Calculator</a>
     <a href="{{ url_for('member_logout') }}" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600">Log Out</a>
   </span>
   {% else %}
@@ -46,7 +46,7 @@ button.sec{background:#0284c7;margin-top:8px;font-size:14px;padding:10px}
   {% endif %}
 </div>
 <div class="container">
-<h1>🚐 Van Trip Calculator — LUZON ONLY</h1>
+<h1>🚐 EnAsia Van Trip Calculator — LUZON ONLY</h1>
 <div class="sub">Luzon destinations + Luzon regional price adjustment • Auto-update via internet</div>
 <div>
 <span class="badge" id="bDiesel">Diesel ₱--</span>
