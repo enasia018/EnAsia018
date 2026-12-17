@@ -102,6 +102,7 @@
             <form action="{{ url_for('admin_save_invoice') }}" method="POST" id="invoiceForm">
                 {% if editing %}<input type="hidden" name="invoice_id" value="{{ editing.id }}">{% endif %}
 
+                {% set pf = prefill or {} %}
                 <div class="section-sub">Invoice Details</div>
                 <div class="grid">
                     <div>
@@ -114,7 +115,7 @@
                     </div>
                     <div>
                         <label>Due Date *</label>
-                        <input type="date" name="due_date" value="{{ editing.due_date if editing else default_due_date }}" required>
+                        <input type="date" name="due_date" value="{{ editing.due_date if editing else pf.get('due_date', default_due_date) }}" required>
                     </div>
                     <div>
                         <label>Status</label>
@@ -131,11 +132,11 @@
                 <div class="grid">
                     <div>
                         <label>Client / Company Name *</label>
-                        <input type="text" name="client_name" placeholder="e.g. AYALA PROPERTY MANAGEMENT" value="{{ editing.client_name if editing else '' }}" required>
+                        <input type="text" name="client_name" placeholder="e.g. AYALA PROPERTY MANAGEMENT" value="{{ editing.client_name if editing else pf.get('client_name', '') }}" required>
                     </div>
                     <div>
                         <label>Phone</label>
-                        <input type="text" name="client_phone" placeholder="e.g. 0995-973-6615" value="{{ editing.client_phone or '' if editing else '' }}">
+                        <input type="text" name="client_phone" placeholder="e.g. 0995-973-6615" value="{{ editing.client_phone or '' if editing else pf.get('client_phone', '') }}">
                     </div>
                     <div>
                         <label>Email (optional)</label>
@@ -143,49 +144,62 @@
                     </div>
                     <div>
                         <label>Address</label>
-                        <input type="text" name="client_address" placeholder="e.g. 2F, APMC, MSE Bldg., Ayala Ave., Makati City" value="{{ editing.client_address or '' if editing else '' }}">
+                        <input type="text" name="client_address" placeholder="e.g. 2F, APMC, MSE Bldg., Ayala Ave., Makati City" value="{{ editing.client_address or '' if editing else pf.get('client_address', '') }}">
                     </div>
                 </div>
 
                 <div class="section-sub">Trip &amp; Pricing Details</div>
+                <div style="margin-bottom: 12px;">
+                    <label for="packagePreset">Rental Package Preset (auto-fills Inclusions &amp; Exclusions)</label>
+                    <select id="packagePreset">
+                        <option value="">-- Keep Current / Custom --</option>
+                        <option value="all_in">All-In (Vehicle, Fuel, Toll, Driver, Driver's Meal &amp; Accommodation, Parking Included)</option>
+                        <option value="all_out">All-Out (Vehicle &amp; Driver Only — Excludes Fuel, Toll, Driver's Meal/Accom., Parking)</option>
+                        <option value="standard">Standard (Vehicle, Fuel, Toll &amp; Driver — Excludes Driver's Meal/Accom. &amp; Parking)</option>
+                    </select>
+                </div>
                 <div class="grid">
                     <div>
                         <label>Service Description *</label>
-                        <input type="text" name="service_title" value="{{ editing.service_title if editing else 'VAN SERVICE' }}" required>
+                        <input type="text" name="service_title" value="{{ editing.service_title if editing else pf.get('service_title', 'VAN SERVICE') }}" required>
                     </div>
                     <div>
                         <label>Trip Date(s)</label>
-                        <input type="text" name="trip_dates" placeholder="e.g. December 19 to 20, 2026" value="{{ editing.trip_dates or '' if editing else '' }}">
+                        <input type="text" name="trip_dates" placeholder="e.g. December 19 to 20, 2026" value="{{ editing.trip_dates or '' if editing else pf.get('trip_dates', '') }}">
                     </div>
                     <div>
                         <label>Route</label>
-                        <input type="text" name="trip_route" placeholder="e.g. Makati to Baguio" value="{{ editing.trip_route or '' if editing else '' }}">
+                        <input type="text" name="trip_route" placeholder="e.g. Makati to Baguio" value="{{ editing.trip_route or '' if editing else pf.get('trip_route', '') }}">
                     </div>
                     <div>
                         <label>Duration</label>
-                        <input type="text" name="trip_duration" placeholder="e.g. 2 days & 1 night" value="{{ editing.trip_duration or '' if editing else '' }}">
+                        <input type="text" name="trip_duration" placeholder="e.g. 2 days & 1 night" value="{{ editing.trip_duration or '' if editing else pf.get('trip_duration', '') }}">
                     </div>
                 </div>
 
                 <div class="grid">
                     <div>
-                        <label>Unit Price (₱) *</label>
+                        <label>Unit Price / Rent per Van (₱) *</label>
                         <input type="number" id="unitPrice" name="unit_price" step="0.01" min="0" value="{{ '%.2f'|format(editing.unit_price) if editing else '16000.00' }}" required>
                     </div>
                     <div>
                         <label>Quantity (Vans) *</label>
-                        <input type="number" id="qty" name="quantity" min="1" value="{{ editing.quantity if editing else 1 }}" required>
+                        <input type="number" id="qty" name="quantity" min="1" value="{{ editing.quantity if editing else pf.get('quantity', 1) }}" required>
+                    </div>
+                    <div>
+                        <label>Downpayment (₱)</label>
+                        <input type="number" id="downAmt" name="downpayment_amount" step="0.01" min="0" value="{{ '%.2f'|format(editing.downpayment_amount or 0) if editing else '0.00' }}">
                     </div>
                     <div>
                         <label>Others / Extra Fees (₱)</label>
                         <input type="number" id="othersAmt" name="others_amount" step="0.01" min="0" value="{{ '%.2f'|format(editing.others_amount) if editing else '0.00' }}">
                     </div>
-                    <div>
-                        <label class="check-inline">
-                            <input type="checkbox" id="vatEnabled" name="vat_enabled" {{ 'checked' if (editing.vat_enabled if editing else True) }}>
-                            Include 12% VAT
-                        </label>
-                    </div>
+                </div>
+                <div style="margin: 4px 0 10px;">
+                    <label class="check-inline">
+                        <input type="checkbox" id="vatEnabled" name="vat_enabled" {{ 'checked' if (editing.vat_enabled if editing else (False if prefill else True)) }}>
+                        Include 12% VAT
+                    </label>
                 </div>
 
                 <div class="totals-preview">
@@ -193,6 +207,8 @@
                     <div class="t-item"><small>12% VAT</small><strong id="prevVat">₱0.00</strong></div>
                     <div class="t-item"><small>Others</small><strong id="prevOthers">₱0.00</strong></div>
                     <div class="t-item t-grand"><small>Total</small><strong id="prevTotal">₱0.00</strong></div>
+                    <div class="t-item"><small>Downpayment</small><strong id="prevDown">₱0.00</strong></div>
+                    <div class="t-item t-grand"><small>Balance Due</small><strong id="prevBalance">₱0.00</strong></div>
                 </div>
 
                 <div class="grid-2">
@@ -209,16 +225,40 @@
                 <div class="section-sub">Payment Method, Terms &amp; Signatory</div>
                 <div class="grid">
                     <div>
-                        <label>Account Number</label>
-                        <input type="text" name="payment_acct_number" value="{{ editing.payment_acct_number if editing else '007350487298' }}">
+                        <label>Downpayment Method</label>
+                        <input type="text" name="downpayment_method" list="dpMethodOptions" placeholder="e.g. GCash, Cash, Bank Transfer" value="{{ editing.downpayment_method or '' if editing else '' }}">
+                        <datalist id="dpMethodOptions">
+                            <option value="GCash">
+                            <option value="Cash">
+                            <option value="Bank Transfer (EastWest)">
+                            <option value="Check">
+                        </datalist>
                     </div>
                     <div>
-                        <label>Account Name</label>
-                        <input type="text" name="payment_acct_name" value="{{ editing.payment_acct_name if editing else 'Gabriel L. Asiatico' }}">
+                        <label>Balance Payment Method</label>
+                        <input type="text" name="balance_method" list="balMethodOptions" placeholder="e.g. Cash (After Rent), GCash" value="{{ editing.balance_method or '' if editing else '' }}">
+                        <datalist id="balMethodOptions">
+                            <option value="Cash (After Rent)">
+                            <option value="Cash (Upon Pickup)">
+                            <option value="Cash">
+                            <option value="GCash">
+                            <option value="Bank Transfer (EastWest)">
+                            <option value="Paid in Full">
+                        </datalist>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div>
+                        <label>Bank Account Number (optional)</label>
+                        <input type="text" name="payment_acct_number" value="{{ editing.payment_acct_number or '' if editing else '007350487298' }}">
                     </div>
                     <div>
-                        <label>Bank Branch</label>
-                        <input type="text" name="payment_bank_branch" value="{{ editing.payment_bank_branch if editing else 'Eastwest Novaliches-Gulod' }}">
+                        <label>Bank Account Name (optional)</label>
+                        <input type="text" name="payment_acct_name" value="{{ editing.payment_acct_name or '' if editing else 'Gabriel L. Asiatico' }}">
+                    </div>
+                    <div>
+                        <label>Bank Branch (optional)</label>
+                        <input type="text" name="payment_bank_branch" value="{{ editing.payment_bank_branch or '' if editing else 'Eastwest Novaliches-Gulod' }}">
                     </div>
                     <div>
                         <label>Company TIN (optional)</label>
@@ -268,7 +308,7 @@
                             <td>{{ inv.invoice_date | fmt_date }}<br><small style="color:#7a6966;">Due: {{ inv.due_date | fmt_date }}</small></td>
                             <td><strong>{{ inv.client_name }}</strong>{% if inv.client_phone %}<br><small style="color:#7a6966;">{{ inv.client_phone }}</small>{% endif %}</td>
                             <td>{{ inv.service_title }}{% if inv.trip_route %}<br><small style="color:#7a6966;">{{ inv.trip_route }}{% if inv.trip_dates %} · {{ inv.trip_dates }}{% endif %}</small>{% endif %}</td>
-                            <td><strong>₱{{ '{:,.2f}'.format(inv.total_amount) }}</strong>{% if inv.vat_enabled %}<br><small style="color:#7a6966;">incl. 12% VAT</small>{% endif %}</td>
+                            <td><strong>₱{{ '{:,.2f}'.format(inv.total_amount) }}</strong>{% if inv.vat_enabled %}<br><small style="color:#7a6966;">incl. 12% VAT</small>{% endif %}{% if inv.downpayment_amount and inv.downpayment_amount > 0 %}<br><small style="color:#9a1b1f; font-weight:600;">Down: ₱{{ '{:,.2f}'.format(inv.downpayment_amount) }} · Bal: ₱{{ '{:,.2f}'.format(inv.balance_amount or 0) }}</small>{% endif %}</td>
                             <td>
                                 <span class="badge {{ 'badge-paid' if inv.status == 'Paid' else ('badge-cancelled' if inv.status == 'Cancelled' else 'badge-unpaid') }}">{{ inv.status }}</span>
                             </td>
@@ -301,6 +341,7 @@
         (function initTotals() {
             const p = document.getElementById('unitPrice');
             const q = document.getElementById('qty');
+            const d = document.getElementById('downAmt');
             const o = document.getElementById('othersAmt');
             const v = document.getElementById('vatEnabled');
             if (!p) return;
@@ -309,14 +350,60 @@
                 const sub = Math.max(parseFloat(p.value) || 0, 0) * Math.max(parseInt(q.value, 10) || 1, 1);
                 const vat = v.checked ? sub * 0.12 : 0;
                 const oth = Math.max(parseFloat(o.value) || 0, 0);
+                const total = sub + vat + oth;
+                const down = Math.max(parseFloat(d.value) || 0, 0);
+                const bal = Math.max(total - down, 0);
                 document.getElementById('prevSub').textContent = fmt(sub);
                 document.getElementById('prevVat').textContent = fmt(vat);
                 document.getElementById('prevOthers').textContent = fmt(oth);
-                document.getElementById('prevTotal').textContent = fmt(sub + vat + oth);
+                document.getElementById('prevTotal').textContent = fmt(total);
+                document.getElementById('prevDown').textContent = fmt(down);
+                document.getElementById('prevBalance').textContent = fmt(bal);
             }
-            [p, q, o, v].forEach(el => el.addEventListener('input', calc));
+            [p, q, d, o, v].forEach(el => el.addEventListener('input', calc));
             v.addEventListener('change', calc);
             calc();
+
+            const preset = document.getElementById('packagePreset');
+            const incEl = document.querySelector('textarea[name="inclusions"]');
+            const excEl = document.querySelector('textarea[name="exclusions"]');
+            const titleEl = document.querySelector('input[name="service_title"]');
+            const PRESETS = {
+                all_in: {
+                    tag: 'ALL-IN',
+                    inclusions: "Vehicle\nFuel & Toll Fees\nPassenger Insurance\nProfessional Driver\nDriver's Meal & Accommodation\nParking Fees",
+                    exclusions: ""
+                },
+                all_out: {
+                    tag: 'ALL-OUT',
+                    inclusions: "Vehicle\nPassenger Insurance\nProfessional Driver",
+                    exclusions: "Fuel & Toll Fees\nDriver's Meal & Accommodation\nParking Fees"
+                },
+                standard: {
+                    tag: '',
+                    inclusions: "Vehicle\nFuel & Toll Fees\nPassenger Insurance\nProfessional Driver",
+                    exclusions: "Driver's Meal & Accommodation\nParking Fees"
+                }
+            };
+            if (preset && incEl && excEl) {
+                preset.addEventListener('change', () => {
+                    const cfg = PRESETS[preset.value];
+                    if (!cfg) return;
+                    incEl.value = cfg.inclusions;
+                    excEl.value = cfg.exclusions;
+                    if (titleEl) {
+                        const cleaned = titleEl.value.replace(/\s*[—-]\s*(ALL-IN|ALL-OUT)\b/i, '').trim();
+                        const m = cleaned.match(/^(.*?)(\s*\([^()]+\))$/);
+                        if (m) {
+                            const base = m[1].trim() || 'VAN SERVICE';
+                            titleEl.value = (cfg.tag ? `${base} — ${cfg.tag}` : base) + m[2];
+                        } else {
+                            const base = cleaned || 'VAN SERVICE';
+                            titleEl.value = cfg.tag ? `${base} — ${cfg.tag}` : base;
+                        }
+                    }
+                });
+            }
         })();
     </script>
 </body>

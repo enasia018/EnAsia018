@@ -75,6 +75,75 @@
         .btn-home:hover {
             background-color: #777;
         }
+        .van-slot-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            padding: 10px 12px 4px;
+            margin-bottom: 12px;
+        }
+        .van-slot-card label {
+            margin-top: 2px;
+        }
+        .van-count-hint {
+            font-size: 0.85rem;
+            color: #ccc;
+            margin: -10px 0 12px;
+        }
+        .office-invoice-box {
+            background: rgba(201, 162, 39, 0.08);
+            border: 1.5px solid #c9a227;
+            border-radius: 8px;
+            padding: 14px;
+            margin: 6px 0 16px;
+        }
+        .office-invoice-toggle {
+            display: flex !important;
+            align-items: center;
+            gap: 10px;
+            margin: 0 !important;
+            cursor: pointer;
+            color: #ffeb99 !important;
+            font-size: 0.98rem;
+        }
+        .office-invoice-toggle input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            accent-color: #c9a227;
+        }
+        .office-invoice-fields {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(201, 162, 39, 0.35);
+        }
+        .office-invoice-summary {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-top: 6px;
+            font-size: 0.9rem;
+        }
+        .office-invoice-summary .inv-stat {
+            display: flex;
+            flex-direction: column;
+        }
+        .office-invoice-summary .inv-stat small {
+            color: #bbb;
+            font-size: 0.78rem;
+        }
+        .office-invoice-summary .inv-stat strong {
+            color: #fff;
+            font-size: 1rem;
+        }
+        .office-invoice-summary .inv-stat.inv-balance strong {
+            color: #ffeb3b;
+            font-size: 1.08rem;
+        }
     </style>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v=15) }}">
     </head>
@@ -83,26 +152,45 @@
     <h2>Book Your Van Rental</h2>
 
     {% if success %}
-        <div class="success-msg">Your reservation has been successfully submitted!</div>
+        <div class="success-msg">
+            {% if booked_vans and booked_vans|length > 1 %}
+                Your reservation for <strong>{{ booked_vans|length }} vans</strong> ({{ booked_vans|join(', ') }}) has been successfully submitted!
+            {% elif booked_vans and booked_vans|length == 1 %}
+                Your reservation for <strong>{{ booked_vans[0] }}</strong> has been successfully submitted!
+            {% else %}
+                Your reservation has been successfully submitted!
+            {% endif %}
+        </div>
     {% endif %}
 
+    {% set fd = form_data or {} %}
     <form method="POST" enctype="multipart/form-data">
         <label>Full Name:</label>
-        <input type="text" name="name" required>
+        <input type="text" name="name" value="{{ fd.get('name', '') }}" required>
 
         <label>Address:</label>
-        <input type="text" name="address" required>
+        <input type="text" name="address" value="{{ fd.get('address', '') }}" required>
 
         <label>Contact Number:</label>
-        <input type="text" name="contact" required>
+        <input type="text" name="contact" value="{{ fd.get('contact', '') }}" required>
 
-        <label>Select Van:</label>
-        <select name="vans" id="vanSelect" required>
-            {% for van in vans_list %}
-                <option value="{{ van.name }}" data-bookings='{{ schedules_by_van.get(van.name, []) | tojson | forceescape }}' {% if selected_van_name and selected_van_name == van.name %}selected{% endif %}>{{ van.name }} (Plate: {{ van.plate_number }})</option>
-            {% endfor %}
+        {% set max_vans = vans_list|length %}
+        <label for="vanCountSelect">How Many Vans Do You Need?</label>
+        <select name="van_count" id="vanCountSelect" {% if max_vans == 0 %}disabled{% endif %} required>
+            {% if max_vans == 0 %}
+                <option value="0">No vans currently available</option>
+            {% else %}
+                {% set chosen_count = selected_van_count or 1 %}
+                {% for count in range(1, max_vans + 1) %}
+                    <option value="{{ count }}" {% if count == chosen_count %}selected{% endif %}>{{ count }} {{ 'Van' if count == 1 else 'Vans' }}</option>
+                {% endfor %}
+            {% endif %}
         </select>
-        <div id="vanBookingSchedule" class="van-booking-schedule" style="color: #ffeb3b; font-weight: 600;" aria-live="polite"></div>
+        {% if max_vans > 1 %}
+            <div class="van-count-hint">Need multiple vans for your trip? Choose how many vans you need and pick each unit below — you only need to fill out your details once.</div>
+        {% endif %}
+
+        <div id="vanSelectorsContainer"></div>
         <p id="vanAvailabilityMessage" class="van-availability-message" role="alert" hidden></p>
 
         {% if reservation_error %}
@@ -113,35 +201,91 @@
         <select name="destination" id="destination" required>
             <option value="">-- Select Destination --</option>
             {% for rate in rates %}
-                <option value="{{ rate.destination }}">{{ rate.destination }}</option>
+                <option value="{{ rate.destination }}" {% if fd.get('destination') == rate.destination %}selected{% endif %}>{{ rate.destination }}</option>
             {% endfor %}
-            <option value="__other__">Destination is not in the list</option>
+            <option value="__other__" {% if fd.get('destination') == '__other__' %}selected{% endif %}>Destination is not in the list</option>
         </select>
 
-        <div id="otherDestinationGroup" hidden>
+        <div id="otherDestinationGroup" {% if fd.get('destination') != '__other__' %}hidden{% endif %}>
             <label for="otherDestination">Enter Your Destination:</label>
-            <input type="text" name="other_destination" id="otherDestination" maxlength="200" placeholder="Type your destination">
+            <input type="text" name="other_destination" id="otherDestination" maxlength="200" placeholder="Type your destination" value="{{ fd.get('other_destination', '') }}">
         </div>
 
         <label>Number of Days (1 day / day tour or more):</label>
-        <input type="number" name="days" id="days" value="1" min="1" required oninput="validateVanAvailability()">
+        <input type="number" name="days" id="days" value="{{ fd.get('days', '1') }}" min="1" required oninput="validateVanAvailability()">
 
         <label>Pickup Date:</label>
-        <input type="date" name="pickup_date" id="pickupDate" required>
+        <input type="date" name="pickup_date" id="pickupDate" value="{{ fd.get('pickup_date', '') }}" required>
 
         <label>Pickup Time:</label>
-        <input type="time" name="pickup_time" required>
+        <input type="time" name="pickup_time" value="{{ fd.get('pickup_time', '') }}" required>
 
         <label for="pickupLocation">Pickup Location (type your pickup place):</label>
-        <input type="text" name="pickup" id="pickupLocation" required>
+        <input type="text" name="pickup" id="pickupLocation" value="{{ fd.get('pickup', '') }}" required>
 
         <label>Drop-off Location:</label>
-        <input type="text" name="dropoff" required>
+        <input type="text" name="dropoff" value="{{ fd.get('dropoff', '') }}" required>
 
         <label>Upload Payment Receipt (GCash):</label>
         <input type="file" name="receipt">
 
-        <button type="submit" id="reservationSubmit">Book Now</button>
+        {% if is_admin_logged_in %}
+        <div class="office-invoice-box">
+            <label class="office-invoice-toggle">
+                <input type="checkbox" name="create_invoice" id="createInvoiceToggle" {% if fd.get('create_invoice') %}checked{% endif %}>
+                <span>🧾 Create Sales Invoice (Office Walk-In — Signed by Mae Asiatico)</span>
+            </label>
+            <div id="officeInvoiceFields" class="office-invoice-fields" {% if not fd.get('create_invoice') %}hidden{% endif %}>
+                <label for="invoicePackage">Package Type (All-In / All-Out):</label>
+                {% set pkg_sel = fd.get('invoice_package', 'standard') %}
+                <select name="invoice_package" id="invoicePackage">
+                    <option value="all_in" {% if pkg_sel == 'all_in' %}selected{% endif %}>All-In (Vehicle, Fuel, Toll, Driver, Driver's Meal &amp; Accom., Parking Included)</option>
+                    <option value="all_out" {% if pkg_sel == 'all_out' %}selected{% endif %}>All-Out (Vehicle &amp; Driver Only — Renter Pays Fuel, Toll, Meal/Accom., Parking)</option>
+                    <option value="standard" {% if pkg_sel == 'standard' %}selected{% endif %}>Standard (Vehicle, Fuel, Toll &amp; Driver — Excl. Driver's Meal/Accom. &amp; Parking)</option>
+                </select>
+
+                <label for="invoiceUnitPrice">Rent Price per Van (₱):</label>
+                <input type="number" name="invoice_unit_price" id="invoiceUnitPrice" step="0.01" min="0" placeholder="e.g. 15000" value="{{ fd.get('invoice_unit_price', '') }}">
+
+                <label for="invoiceDownpayment">Downpayment (₱):</label>
+                <input type="number" name="invoice_downpayment" id="invoiceDownpayment" step="0.01" min="0" placeholder="e.g. 5000" value="{{ fd.get('invoice_downpayment', '0') }}">
+
+                <label for="invoiceDownpaymentMethod">Downpayment Paid Via:</label>
+                {% set dp_m = fd.get('invoice_downpayment_method', 'GCash') %}
+                <select name="invoice_downpayment_method" id="invoiceDownpaymentMethod">
+                    <option value="GCash" {% if dp_m == 'GCash' %}selected{% endif %}>GCash</option>
+                    <option value="Cash" {% if dp_m == 'Cash' %}selected{% endif %}>Cash</option>
+                    <option value="Bank Transfer (EastWest)" {% if dp_m == 'Bank Transfer (EastWest)' %}selected{% endif %}>Bank Transfer (EastWest)</option>
+                    <option value="Check" {% if dp_m == 'Check' %}selected{% endif %}>Check</option>
+                </select>
+
+                <label for="invoiceBalanceMethod">Balance Payment Method:</label>
+                {% set bal_m = fd.get('invoice_balance_method', 'Cash (After Rent)') %}
+                <select name="invoice_balance_method" id="invoiceBalanceMethod">
+                    <option value="Cash (After Rent)" {% if bal_m == 'Cash (After Rent)' %}selected{% endif %}>Cash (After Rent)</option>
+                    <option value="Cash (Upon Pickup)" {% if bal_m == 'Cash (Upon Pickup)' %}selected{% endif %}>Cash (Upon Pickup)</option>
+                    <option value="Cash" {% if bal_m == 'Cash' %}selected{% endif %}>Cash</option>
+                    <option value="GCash" {% if bal_m == 'GCash' %}selected{% endif %}>GCash</option>
+                    <option value="Bank Transfer (EastWest)" {% if bal_m == 'Bank Transfer (EastWest)' %}selected{% endif %}>Bank Transfer (EastWest)</option>
+                    <option value="Paid in Full" {% if bal_m == 'Paid in Full' %}selected{% endif %}>Paid in Full</option>
+                </select>
+
+                <label class="office-invoice-toggle" style="margin-bottom: 10px !important; font-size: 0.9rem;">
+                    <input type="checkbox" name="invoice_vat" id="invoiceVat" {% if fd.get('invoice_vat') %}checked{% endif %}>
+                    <span>Include 12% VAT</span>
+                </label>
+
+                <div class="office-invoice-summary">
+                    <div class="inv-stat"><small>Vans × Rent</small><strong id="invPreviewSub">₱0.00</strong></div>
+                    <div class="inv-stat"><small>Total Rent</small><strong id="invPreviewTotal">₱0.00</strong></div>
+                    <div class="inv-stat"><small>Downpayment</small><strong id="invPreviewDown">₱0.00</strong></div>
+                    <div class="inv-stat inv-balance"><small>Balance Due</small><strong id="invPreviewBalance">₱0.00</strong></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <button type="submit" id="reservationSubmit" {% if max_vans == 0 %}disabled{% endif %}>Book Now</button>
     </form>
 
     <div class="quote-box">
@@ -158,61 +302,185 @@
     </div>
 
     <script>
+        const AVAILABLE_VANS = [
+            {% for van in vans_list %}
+            {
+                name: {{ van.name | tojson }},
+                plate: {{ (van.plate_number or '') | tojson }},
+                bookings: {{ schedules_by_van.get(van.name, []) | tojson }}
+            }{{ ',' if not loop.last else '' }}
+            {% endfor %}
+        ];
+        const INITIAL_SELECTED_VANS = {{ (selected_van_names if selected_van_names else ([selected_van_name] if selected_van_name else [])) | tojson }};
+        const VANS_BY_NAME = Object.fromEntries(AVAILABLE_VANS.map(v => [v.name, v]));
+
         function addDaysToDate(dateString, days) {
             const [year, month, day] = dateString.split('-').map(Number);
             const date = new Date(Date.UTC(year, month - 1, day + days));
             return date.toISOString().slice(0, 10);
         }
 
-        function updateVanBookingSchedule() {
-            const vanSelect = document.getElementById('vanSelect');
-            const selectedOption = vanSelect.options[vanSelect.selectedIndex];
-            const schedule = document.getElementById('vanBookingSchedule');
-            schedule.replaceChildren();
+        function getSelectedVanValues() {
+            return Array.from(document.querySelectorAll('.van-select-item')).map(sel => sel.value);
+        }
 
-            if (!selectedOption) {
+        function renderScheduleForSlot(selectEl, scheduleEl) {
+            scheduleEl.replaceChildren();
+            const van = VANS_BY_NAME[selectEl.value];
+            if (!van || !van.bookings || van.bookings.length === 0) {
                 return;
             }
-
-            const bookings = JSON.parse(selectedOption.dataset.bookings || '[]');
-            if (bookings.length === 0) {
-                return;
-            }
-
             const heading = document.createElement('strong');
-            heading.textContent = 'Already reserved:';
+            heading.textContent = `${van.name} already reserved:`;
             const list = document.createElement('ul');
-            bookings.forEach(booking => {
+            van.bookings.forEach(booking => {
                 const item = document.createElement('li');
                 const lastBookedDay = addDaysToDate(booking.end, -1);
                 item.textContent = `${booking.start} to ${lastBookedDay}${booking.time ? ` at ${booking.time}` : ''} — not available on these dates`;
                 list.appendChild(item);
             });
-            schedule.append(heading, list);
+            scheduleEl.append(heading, list);
+        }
+
+        function refreshDuplicateOptionHints() {
+            const selects = Array.from(document.querySelectorAll('.van-select-item'));
+            selects.forEach((sel, idx) => {
+                const otherChosen = new Set(
+                    selects.filter((_, j) => j !== idx).map(s => s.value)
+                );
+                Array.from(sel.options).forEach(opt => {
+                    const van = VANS_BY_NAME[opt.value];
+                    if (!van) return;
+                    const baseLabel = `${van.name} (Plate: ${van.plate})`;
+                    opt.textContent = otherChosen.has(opt.value)
+                        ? `${baseLabel} — Already selected`
+                        : baseLabel;
+                });
+            });
+        }
+
+        function renderVanSelectors(preferredValues) {
+            const container = document.getElementById('vanSelectorsContainer');
+            const countSelect = document.getElementById('vanCountSelect');
+            const count = Math.min(
+                Math.max(Number.parseInt(countSelect.value, 10) || 1, 1),
+                AVAILABLE_VANS.length
+            );
+
+            const currentValues = preferredValues !== undefined
+                ? preferredValues.slice()
+                : getSelectedVanValues();
+
+            container.replaceChildren();
+            if (AVAILABLE_VANS.length === 0) {
+                return;
+            }
+
+            const chosenSoFar = new Set();
+            for (let i = 0; i < count; i++) {
+                let chosen = currentValues[i];
+                if (!chosen || !VANS_BY_NAME[chosen] || chosenSoFar.has(chosen)) {
+                    const nextFree = AVAILABLE_VANS.find(v => !chosenSoFar.has(v.name));
+                    chosen = nextFree ? nextFree.name : AVAILABLE_VANS[0].name;
+                }
+                chosenSoFar.add(chosen);
+
+                const card = document.createElement('div');
+                card.className = count > 1 ? 'van-slot-card' : '';
+
+                const label = document.createElement('label');
+                label.setAttribute('for', `vanSelect_${i}`);
+                label.textContent = count > 1 ? `Select Van #${i + 1}:` : 'Select Van:';
+
+                const select = document.createElement('select');
+                select.name = 'vans';
+                select.id = `vanSelect_${i}`;
+                select.className = 'van-select-item';
+                select.required = true;
+
+                AVAILABLE_VANS.forEach(van => {
+                    const opt = document.createElement('option');
+                    opt.value = van.name;
+                    opt.textContent = `${van.name} (Plate: ${van.plate})`;
+                    if (van.name === chosen) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+
+                const scheduleDiv = document.createElement('div');
+                scheduleDiv.className = 'van-booking-schedule';
+                scheduleDiv.style.color = '#ffeb3b';
+                scheduleDiv.style.fontWeight = '600';
+                scheduleDiv.setAttribute('aria-live', 'polite');
+
+                select.addEventListener('change', () => {
+                    renderScheduleForSlot(select, scheduleDiv);
+                    refreshDuplicateOptionHints();
+                    validateVanAvailability();
+                });
+
+                card.append(label, select, scheduleDiv);
+                container.appendChild(card);
+                renderScheduleForSlot(select, scheduleDiv);
+            }
+
+            refreshDuplicateOptionHints();
+            validateVanAvailability();
         }
 
         function validateVanAvailability() {
-            const vanSelect = document.getElementById('vanSelect');
-            const selectedOption = vanSelect.options[vanSelect.selectedIndex];
+            const selects = Array.from(document.querySelectorAll('.van-select-item'));
             const pickupDate = document.getElementById('pickupDate').value;
             const days = Number.parseInt(document.getElementById('days').value, 10);
             const message = document.getElementById('vanAvailabilityMessage');
             const submitButton = document.getElementById('reservationSubmit');
 
             message.hidden = true;
-            submitButton.disabled = false;
-            if (!selectedOption || !pickupDate || !Number.isInteger(days) || days < 1) {
+            submitButton.disabled = (AVAILABLE_VANS.length === 0);
+
+            if (selects.length === 0) {
+                return AVAILABLE_VANS.length > 0;
+            }
+
+            // Check duplicate van selections
+            const seen = new Set();
+            const duplicates = new Set();
+            selects.forEach(sel => {
+                if (seen.has(sel.value)) {
+                    duplicates.add(sel.value);
+                }
+                seen.add(sel.value);
+            });
+            if (duplicates.size > 0) {
+                message.textContent = `You selected the same van more than once (${Array.from(duplicates).join(', ')}). Please choose a different van for each slot.`;
+                message.hidden = false;
+                submitButton.disabled = true;
+                return false;
+            }
+
+            if (!pickupDate || !Number.isInteger(days) || days < 1) {
                 return true;
             }
 
             const requestedEnd = addDaysToDate(pickupDate, days);
-            const bookings = JSON.parse(selectedOption.dataset.bookings || '[]');
-            const hasConflict = bookings.some(booking =>
-                pickupDate < booking.end && booking.start < requestedEnd
-            );
+            const conflictingVans = [];
+            selects.forEach(sel => {
+                const van = VANS_BY_NAME[sel.value];
+                if (!van) return;
+                const hasConflict = (van.bookings || []).some(booking =>
+                    pickupDate < booking.end && booking.start < requestedEnd
+                );
+                if (hasConflict) {
+                    conflictingVans.push(van.name);
+                }
+            });
 
-            if (hasConflict) {
-                message.textContent = 'Sorry, this van is already reserved for one or more of your selected dates. Please choose another van or date range.';
+            if (conflictingVans.length > 0) {
+                const label = conflictingVans.length === 1
+                    ? `${conflictingVans[0]} is already reserved`
+                    : `${conflictingVans.join(', ')} are already reserved`;
+                message.textContent = `Sorry, ${label} for one or more of your selected dates. Please choose another van or date range.`;
                 message.hidden = false;
                 submitButton.disabled = true;
                 return false;
@@ -230,9 +498,9 @@
         }
 
         document.getElementById('destination').addEventListener('change', handleDestinationChange);
-        document.getElementById('vanSelect').addEventListener('change', () => {
-            updateVanBookingSchedule();
-            validateVanAvailability();
+        document.getElementById('vanCountSelect').addEventListener('change', () => {
+            renderVanSelectors();
+            updateOfficeInvoicePreview();
         });
         document.getElementById('pickupDate').addEventListener('input', validateVanAvailability);
         document.querySelector('form').addEventListener('submit', event => {
@@ -240,7 +508,54 @@
                 event.preventDefault();
             }
         });
-        updateVanBookingSchedule();
+
+        function updateOfficeInvoicePreview() {
+            const toggle = document.getElementById('createInvoiceToggle');
+            const fields = document.getElementById('officeInvoiceFields');
+            const submitBtn = document.getElementById('reservationSubmit');
+            if (!toggle || !fields) return;
+
+            const active = toggle.checked;
+            fields.hidden = !active;
+            const priceInput = document.getElementById('invoiceUnitPrice');
+            const downInput = document.getElementById('invoiceDownpayment');
+            const vatInput = document.getElementById('invoiceVat');
+            if (priceInput) priceInput.required = active;
+            if (submitBtn) {
+                submitBtn.textContent = active ? '🧾 Book Now & Create Sales Invoice' : 'Book Now';
+            }
+            if (!active) return;
+
+            const qty = Math.max(Number.parseInt(document.getElementById('vanCountSelect').value, 10) || 1, 1);
+            const price = Math.max(Number.parseFloat(priceInput.value) || 0, 0);
+            const down = Math.max(Number.parseFloat(downInput.value) || 0, 0);
+            const sub = price * qty;
+            const vat = (vatInput && vatInput.checked) ? sub * 0.12 : 0;
+            const total = sub + vat;
+            const bal = Math.max(total - down, 0);
+            const fmt = n => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            document.getElementById('invPreviewSub').textContent = `${qty} × ${fmt(price)} = ${fmt(sub)}`;
+            document.getElementById('invPreviewTotal').textContent = fmt(total);
+            document.getElementById('invPreviewDown').textContent = fmt(down);
+            document.getElementById('invPreviewBalance').textContent = fmt(bal);
+        }
+
+        const invToggle = document.getElementById('createInvoiceToggle');
+        if (invToggle) {
+            invToggle.addEventListener('change', updateOfficeInvoicePreview);
+            ['invoiceUnitPrice', 'invoiceDownpayment', 'invoiceVat'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', updateOfficeInvoicePreview);
+                    el.addEventListener('change', updateOfficeInvoicePreview);
+                }
+            });
+        }
+
+        handleDestinationChange();
+        renderVanSelectors(INITIAL_SELECTED_VANS);
+        updateOfficeInvoicePreview();
     </script>
 
 </body>

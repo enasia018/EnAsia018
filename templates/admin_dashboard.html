@@ -1524,6 +1524,7 @@
                                     {% else %}
                                         <span class="status-badge status-approved">✓ Approved</span>
                                     {% endif %}
+                                    <a href="{{ url_for('admin_invoices', from_reservation=r.id) }}" class="btn btn-sm" style="background:#c9a227; color:#2b0709; font-weight:700; text-decoration:none;">🧾 Invoice</a>
                                     <form action="{{ url_for('delete_reservation', res_id=r.id) }}" method="POST" style="display: inline;">
                                         <button type="submit" class="btn btn-delete btn-sm" onclick="return confirm('Permanently delete this reservation for {{ r.name | e }}? This cannot be undone.');">
                                             Delete

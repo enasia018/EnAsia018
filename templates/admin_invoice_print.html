@@ -242,6 +242,8 @@
                 </div>
                 <div>
                     <div class="block-label" style="margin-top:26px;">PAYMENT METHOD</div>
+                    {% if inv.downpayment_method %}<div class="pay-row"><span>Downpayment:</span><span><strong>{{ inv.downpayment_method }}</strong></span></div>{% endif %}
+                    {% if inv.balance_method %}<div class="pay-row"><span>Balance:</span><span><strong>{{ inv.balance_method }}</strong></span></div>{% endif %}
                     {% if inv.payment_acct_number %}<div class="pay-row"><span>Acct. Number:</span><span>{{ inv.payment_acct_number }}</span></div>{% endif %}
                     {% if inv.payment_acct_name %}<div class="pay-row"><span>Acct. Name:</span><span>{{ inv.payment_acct_name }}</span></div>{% endif %}
                     {% if inv.payment_bank_branch %}<div class="pay-row"><span>Bank Branch:</span><span>{{ inv.payment_bank_branch }}</span></div>{% endif %}
@@ -260,7 +262,12 @@
                 <tbody>
                     <tr>
                         <td>
-                            <div class="service-name">{{ inv.service_title }}</div>
+                            <div class="service-name">{{ service_heading or inv.service_title }}</div>
+                            {% if service_vans %}
+                            <ul class="plain-list" style="margin: 4px 0 8px; padding-left: 16px; list-style: disc; font-weight: 600; color: #222;">
+                                {% for van_name in service_vans %}<li style="margin: 2px 0;">{{ van_name }}</li>{% endfor %}
+                            </ul>
+                            {% endif %}
                             {% if inv.trip_dates %}<div>{{ inv.trip_dates }}</div>{% endif %}
                             {% if inv.trip_route or inv.trip_duration %}
                             <div class="trip-meta">
@@ -312,6 +319,10 @@
                         {% endif %}
                         <div class="tot-row"><span>Others :</span><span>₱{{ '{:,.2f}'.format(inv.others_amount) }}</span></div>
                         <div class="tot-grand"><span>Total :</span><span>₱{{ '{:,.2f}'.format(inv.total_amount) }}</span></div>
+                        {% if inv.downpayment_amount and inv.downpayment_amount > 0 %}
+                        <div class="tot-row" style="margin-top:6px;"><span>Downpayment :</span><span>- ₱{{ '{:,.2f}'.format(inv.downpayment_amount) }}</span></div>
+                        <div class="tot-grand" style="background:#fff5f5; color:#b91c24; border-top:2px solid #b91c24; padding:6px 8px; margin-top:4px; border-radius:4px;"><span>Balance Due :</span><span>₱{{ '{:,.2f}'.format(inv.balance_amount if inv.balance_amount is not none else (inv.total_amount - inv.downpayment_amount)) }}</span></div>
+                        {% endif %}
                     </div>
 
                     <div class="sig-block">
