@@ -149,7 +149,7 @@
     </head>
     <body class="rental-page">
 
-    <h2>Book Your Van Rental</h2>
+    <h2>{{ 'Office Walk-In Van Rental & Sales Invoice' if is_office_walkin else 'Book Your Van Rental' }}</h2>
 
     {% if success %}
         <div class="success-msg">
@@ -229,7 +229,7 @@
         <label>Upload Payment Receipt (GCash):</label>
         <input type="file" name="receipt">
 
-        {% if is_admin_logged_in %}
+        {% if is_office_walkin %}
         <div class="office-invoice-box">
             <label class="office-invoice-toggle">
                 <input type="checkbox" name="create_invoice" id="createInvoiceToggle" {% if fd.get('create_invoice') %}checked{% endif %}>
@@ -298,7 +298,11 @@
     </div>
 
     <div style="text-align: center;">
-        <a href="{{ url_for('home') }}" class="btn-home">← Back to Home Page</a>
+        {% if is_office_walkin %}
+            <a href="{{ url_for('admin_dashboard') }}" class="btn-home">← Back to Admin Dashboard</a>
+        {% else %}
+            <a href="{{ url_for('home') }}" class="btn-home">← Back to Home Page</a>
+        {% endif %}
     </div>
 
     <script>
