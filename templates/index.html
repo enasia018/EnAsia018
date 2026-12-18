@@ -242,6 +242,22 @@
             color: #ffffff !important;
             transform: translateY(-1px);
         }
+        .home-page .main-nav .nav-members-signin {
+            background: linear-gradient(135deg, #420c10, #68181f) !important;
+            border: 1.5px solid #c9a227 !important;
+            color: #ffffff !important;
+            font-size: 0.9rem !important;
+            font-weight: 700 !important;
+            padding: 8px 16px !important;
+            border-radius: 999px !important;
+            box-shadow: 0 4px 12px rgba(66, 12, 16, 0.22) !important;
+            transition: background 0.15s ease, transform 0.15s ease !important;
+        }
+        .home-page .main-nav .nav-members-signin:hover {
+            background: linear-gradient(135deg, #581318, #7d1d26) !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+        }
         .home-page .main-nav .nav-login::after {
             content: attr(data-tooltip);
             position: absolute;
@@ -420,7 +436,8 @@
             <a href="{{ url_for('vans_list') }}" class="nav-our-vans">Our Vans</a>
             <a href="{{ url_for('check_status') }}">Check Status</a>
             <a href="{{ url_for('gcash_page') }}" class="nav-payment">Pay via GCash</a>
-            <a href="{{ url_for('staff_sign_in') }}" class="nav-login" title="This section is for EnAsia drivers and coordinators." data-tooltip="This section is for EnAsia drivers and coordinators.">Login</a>
+            <a href="{{ url_for('members') }}" class="nav-members-signin">Members Portal Sign In</a>
+            <a href="{{ url_for('staff_sign_in') }}" class="nav-login" title="Sign in for EnAsia drivers, coordinators, and members." data-tooltip="Sign in for EnAsia drivers, coordinators, and members.">Login</a>
         </nav>
     </header>
 

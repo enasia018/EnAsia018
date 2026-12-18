@@ -9,14 +9,14 @@
 <body class="portal-auth">
     <div class="auth-box">
         <p class="eyebrow">EnAsia Transport</p>
-        <h1>Login</h1>
-        <p class="auth-note">This section is for EnAsia drivers and coordinators only.<br>Accounts are provided by the EnAsia administrator.</p>
+        <h1>Sign In</h1>
+        <p class="auth-note">For EnAsia Members (e.g. EA0001), Drivers, and Coordinators.<br>Accounts are provided by the EnAsia administrator.</p>
         {% if error %}
         <p class="alert alert-error">{{ error }}</p>
         {% endif %}
         <form method="POST" autocomplete="on">
-            <label for="username">Username</label>
-            <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+            <label for="username">Username or Member Code</label>
+            <input type="text" id="username" name="username" placeholder="Username or Member Code (e.g. EA0001)" autocomplete="username" required autofocus>
             <label for="password">Password</label>
             <input type="password" id="password" name="password" autocomplete="current-password" required>
             <button type="submit" class="btn-primary">Login</button>
