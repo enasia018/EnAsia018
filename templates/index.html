@@ -258,6 +258,50 @@
             color: #ffffff !important;
             transform: translateY(-1px);
         }
+
+        .scroll-more-cue {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 6px;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1.5px solid rgba(255, 255, 255, 0.65);
+            color: #ffffff !important;
+            text-decoration: none !important;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+            transition: background 0.18s ease, transform 0.18s ease;
+        }
+        .scroll-more-cue:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+        .scroll-more-arrow {
+            display: inline-block;
+            font-size: 1.1rem;
+            line-height: 1;
+            animation: enasiaBounceDown 1.35s ease-in-out infinite;
+        }
+        @keyframes enasiaBounceDown {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(4px); }
+        }
+        @media (max-width: 720px) {
+            .scroll-more-cue {
+                width: 100%;
+                padding: 11px 16px;
+                font-size: 0.95rem;
+                background: rgba(16, 58, 45, 0.88);
+                border-color: #facc15;
+                color: #fef9c3 !important;
+            }
+        }
         .home-page .main-nav .nav-login::after {
             content: attr(data-tooltip);
             position: absolute;
@@ -456,19 +500,20 @@
                         <a href="{{ url_for('point_to_point_page') }}" target="_blank" rel="noopener noreferrer" class="hero-button hero-button-p2p">
                             🚐 To Any Point of Luzon ↗
                         </a>
-                        <button type="button" class="hero-button hero-button-visayas" onclick="openVisayasComingSoonModal()">
-                            🏝️ Visayas Region
-                        </button>
                     </div>
                     <div class="p2p-flash-banner" role="status">
                         <span class="p2p-flash-dot"></span>
                         ✨ NEW OFFERING FROM ENASIA — Book Your Individual Van Seats Online! ✨
                     </div>
-                </div></div>
+                    <a href="#services" class="scroll-more-cue" onclick="event.preventDefault(); document.getElementById('services').scrollIntoView({ behavior: 'smooth' });">
+                        <span>Scroll down for more services</span>
+                        <span class="scroll-more-arrow" aria-hidden="true">↓</span>
+                    </a>
+                </div>
             </div>
         </section>
 
-        <section class="service-links" aria-label="Explore EnAsia services">
+        <section id="services" class="service-links" aria-label="Explore EnAsia services">
             <a href="{{ url_for('rental') }}" class="service-link">
                 <span class="service-number">01</span>
                 <span><strong>Van rentals</strong><small>Find your ride</small></span>
