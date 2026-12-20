@@ -156,6 +156,7 @@ function createBrowserApi() {
       method: member.id ? "PUT" : "POST",
       body: member,
     }),
+    deleteMember: (id) => request(`/api/members/${encodeURIComponent(id)}`, { method: "DELETE" }),
     updateMemberPami: (id, pami_status) => request(`/api/members/${encodeURIComponent(id)}/pami`, {
       method: "PATCH",
       body: { pami_status },
@@ -369,6 +370,7 @@ const userRoles = new Set(["Admin", "Editor", "View only"]);
 
 function applyRolePermissions() {
   const canEdit = states.role === "Admin" || states.role === "Editor";
+  const isAdmin = states.role === "Admin";
   show($("#new-member-button"), canEdit);
   show($("#import-button"), canEdit);
   show($("#export-credentials-button"), canEdit);
@@ -420,6 +422,7 @@ function renderDetail(result) {
   const { member, payments, monthlyDues, documents, totals } = result;
   states.activeDocuments = documents || [];
   const canEdit = states.role === "Admin" || states.role === "Editor";
+  const isAdmin = states.role === "Admin";
   const fields = [
     ["Address", member.address],
     ["Member ID", member.id_number],
@@ -451,7 +454,7 @@ function renderDetail(result) {
   $("#detail-panel").innerHTML = `
     <div class="profile-head">
       <div><p class="eyebrow">MEMBER PROFILE · ${text(member.status.toUpperCase())}</p><h2>${text(member.full_name)}</h2><span class="profile-subtitle">${text(member.member_code || "No member code")}</span></div>
-      ${canEdit ? '<div class="profile-actions"><button id="edit-member-button" class="button button-secondary small-button">Edit</button></div>' : ""}
+      ${canEdit ? `<div class="profile-actions"><button id="edit-member-button" class="button button-secondary small-button">Edit</button>${isAdmin ? '<button id="delete-member-button" class="button button-remove small-button">Delete</button>' : ""}</div>` : ""}
     </div>
     <section class="detail-section">
       <div class="section-head"><h3>Member and franchise details</h3></div>
@@ -482,6 +485,25 @@ function renderDetail(result) {
     </section>`;
   if (canEdit) {
     $("#edit-member-button").addEventListener("click", () => openMemberForm(member));
+    const deleteMemberBtn = $("#delete-member-button");
+    if (deleteMemberBtn) {
+      deleteMemberBtn.addEventListener("click", async () => {
+        const label = [member.full_name, member.member_code, member.plate_number].filter(Boolean).join(" · ");
+        if (!window.confirm(`Permanently delete ${label} (${member.status})?\n\nThis will permanently remove the member, their payments, monthly dues, uploaded documents, and portal login. This cannot be undone.`)) return;
+        const result = await run(() => enasia.deleteMember(member.id), `Deleted ${member.full_name}.`);
+        if (result) {
+          states.activeMemberId = null;
+          states.activeDocuments = [];
+          $("#detail-panel").innerHTML = `
+            <div class="empty-state">
+              <span class="empty-icon">◎</span>
+              <h3>Select a member</h3>
+              <p>Choose someone from the directory to view their franchise, vehicle, payments, and documents.</p>
+            </div>`;
+          await loadMembers($("#member-search").value.trim());
+        }
+      });
+    }
     $("#add-payment-button").addEventListener("click", () => openPaymentForm(member.id));
     $("#add-dues-button").addEventListener("click", () => openDuesForm(member.id));
     $("#upload-document-button").addEventListener("click", () => openMultipleDocumentsUploadForm(member.id));
