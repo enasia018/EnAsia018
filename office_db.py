@@ -31,7 +31,7 @@ office_db_bp = Blueprint("office_db", __name__, url_prefix="/admin/database")
 
 SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-USER_ROLES = {"Admin", "Editor", "View only", "P2P Admin"}
+USER_ROLES = {"Admin", "Editor", "View only", "P2P Admin", "Tour Coordinator", "Driver"}
 PAYMENT_TYPES = {
     "Membership Fee",
     "Franchise Processing Fee",
@@ -2086,20 +2086,57 @@ def api_members():
     )
 
 
-@office_db_bp.route("/api/members/<member_id>", methods=["GET", "PUT"])
+@office_db_bp.route("/api/members/<member_id>", methods=["GET", "PUT", "DELETE"])
 def api_member_detail(member_id):
     OfficeMember = _models["OfficeMember"]
     OfficePayment = _models["OfficePayment"]
     OfficeMonthlyDue = _models["OfficeMonthlyDue"]
     OfficeDocument = _models["OfficeDocument"]
 
-    _require_auth(require_write=(request.method != "GET"))
+    if request.method == "DELETE":
+        _require_auth(require_admin=True)
+    else:
+        _require_auth(require_write=(request.method != "GET"))
     if not UUID_RE.match(member_id):
         raise ApiError("Member not found.", 404)
 
     member = _db.session.get(OfficeMember, member_id)
     if not member:
         raise ApiError("Member not found.", 404)
+
+    if request.method == "DELETE":
+        member_doc_ids = [
+            row[0]
+            for row in _db.session.query(OfficeDocument.id)
+            .filter_by(member_id=member.id)
+            .all()
+        ]
+        if member_doc_ids:
+            OfficePayment.query.filter(
+                OfficePayment.receipt_document_id.in_(member_doc_ids)
+            ).update({"receipt_document_id": None}, synchronize_session=False)
+            OfficeMonthlyDue.query.filter(
+                OfficeMonthlyDue.receipt_document_id.in_(member_doc_ids)
+            ).update({"receipt_document_id": None}, synchronize_session=False)
+        OfficePayment.query.filter_by(member_id=member.id).delete(
+            synchronize_session=False
+        )
+        OfficeMonthlyDue.query.filter_by(member_id=member.id).delete(
+            synchronize_session=False
+        )
+        OfficeDocument.query.filter_by(member_id=member.id).delete(
+            synchronize_session=False
+        )
+        if _portal_member_model is not None and (member.member_code or "").strip():
+            PortalMember = _portal_member_model
+            portal_member = PortalMember.query.filter(
+                func.lower(PortalMember.member_code) == member.member_code.strip().lower()
+            ).first()
+            if portal_member is not None:
+                _db.session.delete(portal_member)
+        _db.session.delete(member)
+        _db.session.commit()
+        return _json_response({"success": True})
 
     if request.method == "GET":
         payments = (
